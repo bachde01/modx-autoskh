@@ -72,8 +72,9 @@ window.MX.ProfilesTab = (function () {
     });
 
     document.getElementById('btn-prof-new').onclick = async () => {
-      const base = cur ? { ...cur, id: '', name: 'Profile Mới' } : null;
-      if (!base) return;
+      const base = cur
+        ? { ...cur, id: '', name: 'Profile Mới' }
+        : { id: '', name: 'Profile Mới', farm_mode: 'sp_tdlt', keep_all_skh: true, auto_store_house: true, auto_sell_trash: true };
       try {
         const saved = await window.MX.api.SaveProfile(base);
         activeId = saved.id;
@@ -188,7 +189,7 @@ window.MX.ProfilesTab = (function () {
 
         <div class="check-grid" style="margin-top:12px;">
           <label class="check-row"><input type="checkbox" id="p-store" ${p.auto_store_house ? 'checked' : ''} /> Tự về nhà cất đồ SKH/Sao</label>
-          <label class="check-row"><input type="checkbox" id="p-sell" ${p.auto_sell_trash ? 'checked' : ''} /> Full hành trang tự qua Trạm Tàu (Map 24) bán rác</label>
+          <label class="check-row"><input type="checkbox" id="p-sell" ${p.auto_sell_trash ? 'checked' : ''} /> Full hành trang tự qua Trạm Tàu hành tinh (Map 24/25/26) bán rác</label>
           <label class="check-row"><input type="checkbox" id="p-pickall" ${p.pick_all ? 'checked' : ''} /> Nhặt tất cả vật phẩm rơi</label>
         </div>
 
@@ -242,7 +243,7 @@ window.MX.ProfilesTab = (function () {
           </div>
           <div class="check-grid">
             ${CHARM_LIST.map((c) => `
-              <label class="check-row"><input type="checkbox" class="chk-charm" value="${c.id}" ${charmSet.has(c.id) ? 'checked' : ''} /> ${c.name}</label>
+              <label class="check-row"><input type="checkbox" class="chk-charm" value="${c.id}" ${charmSet.has(c.id) ? 'checked' : ''} /> ${esc(c.name)}</label>
             `).join('')}
           </div>
         </div>
@@ -316,12 +317,22 @@ window.MX.ProfilesTab = (function () {
 
     document.getElementById('btn-prof-save').onclick = async () => {
       try {
+        const profName = document.getElementById('p-name').value.trim();
+        if (!profName) {
+          window.MX.toast('Tên Profile không được để trống!', 'err');
+          return;
+        }
         const keepSets = Array.from(document.querySelectorAll('.chk-skhset:checked')).map((el) => el.value);
         const charmIds = Array.from(document.querySelectorAll('.chk-charm:checked')).map((el) => parseInt(el.value, 10));
         const skillSlots = Array.from(document.querySelectorAll('.chk-skillslot:checked')).map((el) => parseInt(el.value, 10));
+        const swSec = Math.max(0, intInput('p-noexpsw', 0));
+        const rsSec = Math.max(30, swSec > 0 ? swSec + 15 : 30, intInput('p-noexprs', 95));
+        const gSpeed = Math.min(5, Math.max(1, parseFloat(document.getElementById('p-gspeed').value) || 2.0));
+        const cSpeed = Math.min(15, Math.max(4, intInput('p-cspeed', 6)));
+        const tFps = Math.min(60, Math.max(5, intInput('p-fps', 15)));
         const payload = {
           ...cur,
-          name: document.getElementById('p-name').value.trim(),
+          name: profName,
           description: document.getElementById('p-desc').value.trim(),
           farm_mode: document.getElementById('p-mode').value,
           default_map_td: parseInt(document.getElementById('p-map-td').value, 10),
@@ -330,8 +341,8 @@ window.MX.ProfilesTab = (function () {
           zone_strategy: document.getElementById('p-zstrat').value,
           fixed_zone_id: Math.max(0, intInput('p-fzone', 0)),
           max_players_zone: Math.max(0, intInput('p-maxpl', 3)),
-          no_exp_switch_sec: Math.max(0, intInput('p-noexpsw', 0)),
-          no_exp_restart_sec: Math.max(30, intInput('p-noexprs', 95)),
+          no_exp_switch_sec: swSec,
+          no_exp_restart_sec: rsSec,
           keep_all_skh: document.getElementById('p-keepall').checked,
           keep_skh_sets: keepSets,
           min_keep_stars: Math.max(0, intInput('p-minstars', 0)),
@@ -352,20 +363,20 @@ window.MX.ProfilesTab = (function () {
           auto_get_title: document.getElementById('p-gettitle').checked,
           pet_wiggle: document.getElementById('p-petwiggle').checked,
           min_gem_keep: Math.max(0, intInput('p-mingem', 0)),
-          auto_bean_hp: Math.max(0, intInput('p-beanhp', 25)),
-          auto_bean_mp: Math.max(0, intInput('p-beanmp', 20)),
-          auto_purple_grape: Math.max(0, intInput('p-grape', 10)),
+          auto_bean_hp: Math.min(95, Math.max(0, intInput('p-beanhp', 25))),
+          auto_bean_mp: Math.min(95, Math.max(0, intInput('p-beanmp', 20))),
+          auto_purple_grape: Math.min(95, Math.max(0, intInput('p-grape', 10))),
           auto_ask_clan_bean: document.getElementById('p-askbean').checked,
           auto_buy_charm: document.getElementById('p-buycharm').checked,
           charm_duration: document.getElementById('p-charmdur').value,
           charm_ids: charmIds,
           auto_up_potential: document.getElementById('p-uppot').checked,
-          target_hp: parseInt(document.getElementById('p-thp').value, 10) || 0,
-          target_ki: parseInt(document.getElementById('p-tki').value, 10) || 0,
-          target_sd: parseInt(document.getElementById('p-tsd').value, 10) || 0,
-          game_speed: parseFloat(document.getElementById('p-gspeed').value) || 2.0,
-          char_speed: parseInt(document.getElementById('p-cspeed').value, 10) || 6,
-          target_fps: parseInt(document.getElementById('p-fps').value, 10) || 15,
+          target_hp: Math.max(0, parseInt(document.getElementById('p-thp').value, 10) || 0),
+          target_ki: Math.max(0, parseInt(document.getElementById('p-tki').value, 10) || 0),
+          target_sd: Math.max(0, parseInt(document.getElementById('p-tsd').value, 10) || 0),
+          game_speed: gSpeed,
+          char_speed: cSpeed,
+          target_fps: tFps,
           black_screen_vps: document.getElementById('p-black').checked,
           show_mob_graphics: document.getElementById('p-showmob').checked,
           show_char_graphics: document.getElementById('p-showchar').checked,

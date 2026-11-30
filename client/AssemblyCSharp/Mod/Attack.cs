@@ -20,7 +20,7 @@ namespace AssemblyCSharp.Mod
                 return;
 
             var myChar = global::Char.myCharz();
-            if (myChar == null || myChar.meDead || myChar.cHP <= 0)
+            if (myChar == null || myChar.meDead || myChar.cHP <= 0 || GameScr.gI() == null)
                 return;
 
             Skill desired = PickMobController.GetSkillAttack();
@@ -32,6 +32,15 @@ namespace AssemblyCSharp.Mod
             {
                 GameScr.gI().doSelectSkill(desired, true);
             }
+
+            if (myChar.mobFocus == null && myChar.charFocus == null)
+                return;
+
+            Skill myskill = myChar.myskill;
+            if (myskill == null) return;
+            long now = mSystem.currentTimeMillis();
+            if (now - myskill.lastTimeUseThisSkill <= myskill.coolDown)
+                return;
 
             MyVector vMob = new MyVector();
             MyVector vChar = new MyVector();
@@ -46,14 +55,9 @@ namespace AssemblyCSharp.Mod
 
             if (vMob.size() > 0 || vChar.size() > 0)
             {
-                Skill myskill = myChar.myskill;
-                if (myskill == null) return;
-                long now = mSystem.currentTimeMillis();
-                if (now - myskill.lastTimeUseThisSkill > myskill.coolDown)
-                {
-                    Service.gI().sendPlayerAttack(vMob, vChar, -1);
-                    myskill.lastTimeUseThisSkill = now;
-                }
+                Service.gI().sendPlayerAttack(vMob, vChar, -1);
+                myskill.lastTimeUseThisSkill = now;
+                PickMobController.NotifySelfAttack(myChar.mobFocus);
             }
         }
 

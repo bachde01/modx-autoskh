@@ -26,25 +26,13 @@ public class SplashScr : mScreen
 
 	public override void update()
 	{
-		if (splashScrStat == 30 && !isCheckConnect)
+		int triggerTick = string.IsNullOrEmpty(AssemblyCSharp.Mod.LoadData.Account.username) ? 30 : 2;
+		if (splashScrStat >= triggerTick && !isCheckConnect)
 		{
 			isCheckConnect = true;
 			GameScr.isPaintChatVip = false;
 			GameCanvas.isPlaySound = false;
-            //if (Rms.loadRMSInt("serverchat") != -1)
-            //{
-            //	GameScr.isPaintChatVip = Rms.loadRMSInt("serverchat") == 0;
-            //}
-            //if (Rms.loadRMSInt("isPlaySound") != -1)
-            //{
-            //	GameCanvas.isPlaySound = Rms.loadRMSInt("isPlaySound") == 1;
-            //}
-            //if (GameCanvas.isPlaySound)
-            //{
-            //	SoundMn.gI().loadSound(TileMap.mapID);
-            //}
-            //SoundMn.gI().getStrOption();
-            ServerListScreen.loadIP();
+			ServerListScreen.loadIP();
 		}
 		splashScrStat++;
 		ServerListScreen.updateDeleteData();
@@ -52,6 +40,11 @@ public class SplashScr : mScreen
 
 	public static void loadIP()
 	{
+		if (ServerListScreen.nameServer == null || ServerListScreen.nameServer.Length == 0)
+		{
+			ServerListScreen.getServerList(ServerListScreen.linkDefault);
+		}
+		bool autoMode = !string.IsNullOrEmpty(AssemblyCSharp.Mod.LoadData.Account.username);
 		if (Rms.loadRMSInt("svselect") == -1)
 		{
 			int num = 0;
@@ -70,7 +63,8 @@ public class SplashScr : mScreen
 			{
 				ServerListScreen.ipSelect = ServerListScreen.serverPriority;
 			}
-			Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
+			if (ServerListScreen.ipSelect < 0 || ServerListScreen.ipSelect >= ServerListScreen.nameServer.Length) ServerListScreen.ipSelect = 0;
+			if (!autoMode) Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
 			GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect];
 			GameMidlet.PORT = ServerListScreen.port[ServerListScreen.ipSelect];
 			mResources.loadLanguague(ServerListScreen.language[ServerListScreen.ipSelect]);
@@ -80,10 +74,10 @@ public class SplashScr : mScreen
 		else
 		{
 			ServerListScreen.ipSelect = Rms.loadRMSInt("svselect");
-			if (ServerListScreen.ipSelect > ServerListScreen.nameServer.Length - 1)
+			if (ServerListScreen.ipSelect < 0 || ServerListScreen.ipSelect > ServerListScreen.nameServer.Length - 1)
 			{
-				ServerListScreen.ipSelect = ServerListScreen.serverPriority;
-				Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
+				ServerListScreen.ipSelect = (ServerListScreen.serverPriority >= 0 && ServerListScreen.serverPriority < ServerListScreen.nameServer.Length) ? ServerListScreen.serverPriority : 0;
+				if (!autoMode) Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
 			}
 			GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect];
 			GameMidlet.PORT = ServerListScreen.port[ServerListScreen.ipSelect];

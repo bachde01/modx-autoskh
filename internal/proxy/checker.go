@@ -308,6 +308,7 @@ func handshakeHTTPConnect(conn net.Conn, p model.ProxyItem, targetHost string, t
 	// Đọc từng byte tới đúng ranh giới \r\n\r\n để tuyệt đối không nuốt lẹm byte dữ liệu đầu tiên của server NRO
 	var hdr []byte
 	var one [1]byte
+	foundEnd := false
 	for len(hdr) < 8192 {
 		if _, err := conn.Read(one[:]); err != nil {
 			return err
@@ -315,8 +316,12 @@ func handshakeHTTPConnect(conn net.Conn, p model.ProxyItem, targetHost string, t
 		hdr = append(hdr, one[0])
 		n := len(hdr)
 		if n >= 4 && hdr[n-4] == '\r' && hdr[n-3] == '\n' && hdr[n-2] == '\r' && hdr[n-1] == '\n' {
+			foundEnd = true
 			break
 		}
+	}
+	if !foundEnd {
+		return errors.New("http proxy phản hồi header quá dài hoặc thiếu kết thúc")
 	}
 	hdrStr := string(hdr)
 	firstLine := hdrStr
@@ -407,10 +412,14 @@ func handshakeSOCKS5(conn net.Conn, p model.ProxyItem, targetHost string, target
 		restLen = int(lbuf[0]) + 2
 	case 0x04:
 		restLen = 16 + 2
+	default:
+		return fmt.Errorf("SOCKS5 atyp không hợp lệ: 0x%02x", hdr[3])
 	}
 	if restLen > 0 {
 		discard := make([]byte, restLen)
-		_, _ = io.ReadFull(conn, discard)
+		if _, err := io.ReadFull(conn, discard); err != nil {
+			return err
+		}
 	}
 	return nil
 }

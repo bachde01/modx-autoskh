@@ -138,16 +138,18 @@ public class PickMob
                                 if (flag15)
                                 {
                                     short infoChat = PickMob.GetInfoChat<short>(text, "addi");
+                                    ItemTemplate tmplAdd = ItemTemplates.get(infoChat);
+                                    string addName = tmplAdd != null ? tmplAdd.name : "Item";
                                     bool flag16 = PickMob.IdItemPicks.Contains(infoChat);
                                     if (flag16)
                                     {
                                         PickMob.IdItemPicks.Remove(infoChat);
-                                        GameScr.info1.addInfo(string.Format("Đã xoá khỏi danh sách chỉ tự động nhặt item: {0}[{1}]", ItemTemplates.get(infoChat).name, infoChat), 0);
+                                        GameScr.info1.addInfo(string.Format("Đã xoá khỏi danh sách chỉ tự động nhặt item: {0}[{1}]", addName, infoChat), 0);
                                     }
                                     else
                                     {
                                         PickMob.IdItemPicks.Add(infoChat);
-                                        GameScr.info1.addInfo(string.Format("Đã thêm vào danh sách chỉ tự động nhặt item: {0}[{1}]", ItemTemplates.get(infoChat).name, infoChat), 0);
+                                        GameScr.info1.addInfo(string.Format("Đã thêm vào danh sách chỉ tự động nhặt item: {0}[{1}]", addName, infoChat), 0);
                                     }
                                 }
                                 else
@@ -182,16 +184,18 @@ public class PickMob
                                         if (flag20)
                                         {
                                             short infoChat2 = PickMob.GetInfoChat<short>(text, "blocki");
+                                            ItemTemplate tmplBlk = ItemTemplates.get(infoChat2);
+                                            string blkName = tmplBlk != null ? tmplBlk.name : "Item";
                                             bool flag21 = PickMob.IdItemBlocks.Contains(infoChat2);
                                             if (flag21)
                                             {
                                                 PickMob.IdItemBlocks.Remove(infoChat2);
-                                                GameScr.info1.addInfo(string.Format("Đã thêm vào danh sách không tự động nhặt item: {0}[{1}]", ItemTemplates.get(infoChat2).name, infoChat2), 0);
+                                                GameScr.info1.addInfo(string.Format("Đã xoá khỏi danh sách không tự động nhặt item: {0}[{1}]", blkName, infoChat2), 0);
                                             }
                                             else
                                             {
                                                 PickMob.IdItemBlocks.Add(infoChat2);
-                                                GameScr.info1.addInfo(string.Format("Đã xoá khỏi danh sách không tự động nhặt item: {0}[{1}]", ItemTemplates.get(infoChat2).name, infoChat2), 0);
+                                                GameScr.info1.addInfo(string.Format("Đã thêm vào danh sách không tự động nhặt item: {0}[{1}]", blkName, infoChat2), 0);
                                             }
                                         }
                                         else
@@ -296,16 +300,17 @@ public class PickMob
                                                                         if (flag32)
                                                                         {
                                                                             int infoChat6 = PickMob.GetInfoChat<int>(text, "addtm");
+                                                                            string mobTmplName = (Mob.arrMobTemplate != null && infoChat6 >= 0 && infoChat6 < Mob.arrMobTemplate.Length && Mob.arrMobTemplate[infoChat6] != null) ? Mob.arrMobTemplate[infoChat6].name : "Mob";
                                                                             bool flag33 = PickMob.TypeMobsTanSat.Contains(infoChat6);
                                                                             if (flag33)
                                                                             {
                                                                                 PickMob.TypeMobsTanSat.Remove(infoChat6);
-                                                                                GameScr.info1.addInfo(string.Format("Đã xoá loại mob: {0}[{1}]", Mob.arrMobTemplate[infoChat6].name, infoChat6), 0);
+                                                                                GameScr.info1.addInfo(string.Format("Đã xoá loại mob: {0}[{1}]", mobTmplName, infoChat6), 0);
                                                                             }
                                                                             else
                                                                             {
                                                                                 PickMob.TypeMobsTanSat.Add(infoChat6);
-                                                                                GameScr.info1.addInfo(string.Format("Đã thêm loại mob: {0}[{1}]", Mob.arrMobTemplate[infoChat6].name, infoChat6), 0);
+                                                                                GameScr.info1.addInfo(string.Format("Đã thêm loại mob: {0}[{1}]", mobTmplName, infoChat6), 0);
                                                                             }
                                                                         }
                                                                         else
@@ -322,6 +327,7 @@ public class PickMob
                                                                                 bool flag35 = text == "skill";
                                                                                 if (flag35)
                                                                                 {
+                                                                                    if (global::Char.myCharz() == null || global::Char.myCharz().myskill == null || global::Char.myCharz().myskill.template == null) return true;
                                                                                     SkillTemplate template = global::Char.myCharz().myskill.template;
                                                                                     bool flag36 = PickMob.IdSkillsTanSat.Contains(template.id);
                                                                                     if (flag36)
@@ -341,6 +347,7 @@ public class PickMob
                                                                                     if (flag37)
                                                                                     {
                                                                                         int num = PickMob.GetInfoChat<int>(text, "skill") - 1;
+                                                                                        if (global::Char.myCharz() == null || global::Char.myCharz().nClass == null || global::Char.myCharz().nClass.skillTemplates == null || num < 0 || num >= global::Char.myCharz().nClass.skillTemplates.Length) return true;
                                                                                         SkillTemplate skillTemplate = global::Char.myCharz().nClass.skillTemplates[num];
                                                                                         bool flag38 = PickMob.IdSkillsTanSat.Contains(skillTemplate.id);
                                                                                         if (flag38)
@@ -386,9 +393,11 @@ public class PickMob
                                                                                                 bool flag42 = text == "abf";
                                                                                                 if (flag42)
                                                                                                 {
-                                                                                                    bool flag43 = PickMob.HpBuff == 0 && PickMob.MpBuff == 0;
+                                                                                                    bool flag43 = PickMob.HpBuff != 0 || PickMob.MpBuff != 0;
                                                                                                     if (flag43)
                                                                                                     {
+                                                                                                        PickMob.HpBuff = 0;
+                                                                                                        PickMob.MpBuff = 0;
                                                                                                         GameScr.info1.addInfo("Tự động sử dụng đậu thần: Tắt", 0);
                                                                                                     }
                                                                                                     else
@@ -501,7 +510,8 @@ public class PickMob
     // Token: 0x0600057C RID: 1404 RVA: 0x00065D24 File Offset: 0x00063F24
     public static void MobStartDie(object obj)
     {
-        Mob mob = (Mob)obj;
+        Mob mob = obj as Mob;
+        if (mob == null) return;
         bool flag = mob.status != 1 && mob.status != 0;
         if (flag)
         {

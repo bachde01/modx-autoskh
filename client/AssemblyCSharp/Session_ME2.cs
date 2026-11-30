@@ -41,15 +41,16 @@ public class Session_ME2 : ISession
 			}
 		}
 
-		public void run()
+		public void run(object state)
 		{
-			while (connected)
+			int myGen = (state is int) ? (int)state : _connGen;
+			while (connected && myGen == _connGen)
 			{
 				try
 				{
 					if (getKeyComplete)
 					{
-						while (connected)
+						while (connected && myGen == _connGen)
 						{
 							Message m = null;
 							lock (sendLock)
@@ -61,9 +62,9 @@ public class Session_ME2 : ISession
 								m = sendingMessage[0];
 								sendingMessage.RemoveAt(0);
 							}
-							if (m != null)
+							if (m != null && myGen == _connGen)
 							{
-								doSendMessage(m);
+								doSendMessage(m, myGen);
 							}
 						}
 					}
@@ -138,9 +139,14 @@ public class Session_ME2 : ISession
 			{
 				return;
 			}
+			bool wasConnectedLong = currentTimeMillis() - timeConnected > 500;
+			if (connGen == _connGen)
+			{
+				cleanNetwork();
+			}
 			if (messageHandler != null)
 			{
-				if (currentTimeMillis() - timeConnected > 500)
+				if (wasConnectedLong)
 				{
 					messageHandler.onDisconnected(isMainSession);
 				}
@@ -148,10 +154,6 @@ public class Session_ME2 : ISession
 				{
 					messageHandler.onConnectionFail(isMainSession);
 				}
-			}
-			if (sc != null && connGen == _connGen)
-			{
-				cleanNetwork();
 			}
 		}
 
@@ -169,6 +171,8 @@ public class Session_ME2 : ISession
 				{
 					key[j + 1] ^= key[j];
 				}
+				curR = 0;
+				curW = 0;
 				getKeyComplete = true;
 				GameMidlet.IP2 = message.reader().readUTF();
 				GameMidlet.PORT2 = message.reader().readInt();
@@ -185,6 +189,10 @@ public class Session_ME2 : ISession
 
 		private static byte[] ReadExactBytes(BinaryReader reader, int count)
 		{
+			if (count < 0 || count > 8388608)
+			{
+				throw new IOException("Invalid NRO packet2 length: " + count);
+			}
 			byte[] buf = new byte[count];
 			int offset = 0;
 			while (offset < count)
@@ -265,7 +273,7 @@ public class Session_ME2 : ISession
 			}
 			catch (Exception ex)
 			{
-				Debug.Log(ex.StackTrace.ToString());
+				Debug.Log(ex.ToString());
 			}
 			return null;
 		}
@@ -327,6 +335,8 @@ public class Session_ME2 : ISession
 
 	private static readonly object recvLock = new object();
 
+	private static readonly object sendStreamLock = new object();
+
 	public Session_ME2()
 	{
 		Debug.Log("init Session_ME");
@@ -381,7 +391,6 @@ public class Session_ME2 : ISession
 		isCancel = false;
 		connecting = true;
 		Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Highest;
-		connected = true;
 		try
 		{
 			if (!doConnect(host, port, myGen))
@@ -395,10 +404,13 @@ public class Session_ME2 : ISession
 		}
 		catch (Exception)
 		{
-			if (myGen == _connGen && messageHandler != null)
+			if (myGen == _connGen)
 			{
 				close();
-				messageHandler.onConnectionFail(isMainSession);
+				if (messageHandler != null)
+				{
+					messageHandler.onConnectionFail(isMainSession);
+				}
 			}
 		}
 	}
@@ -411,21 +423,42 @@ public class Session_ME2 : ISession
 			try { tcp.Close(); } catch { }
 			return false;
 		}
-		sc = tcp;
-		dataStream = sc.GetStream();
-		dis = new BinaryReader(dataStream, new UTF8Encoding());
-		dos = new BinaryWriter(dataStream, new UTF8Encoding());
+		try
+		{
+			lock (sendStreamLock)
+			{
+				if (myGen != _connGen)
+				{
+					try { tcp.Close(); } catch { }
+					return false;
+				}
+				sc = tcp;
+				dataStream = sc.GetStream();
+				dis = new BinaryReader(dataStream, new UTF8Encoding());
+				dos = new BinaryWriter(dataStream, new UTF8Encoding());
+				key = null;
+				curR = 0;
+				curW = 0;
+				getKeyComplete = false;
+				connected = true;
+				timeConnected = currentTimeMillis();
+			}
+		}
+		catch
+		{
+			try { tcp.Close(); } catch { }
+			throw;
+		}
+		doSendMessage(new Message(-27), myGen);
 		sendThread = new Thread(sender.run);
 		sendThread.IsBackground = true;
-		sendThread.Start();
+		sendThread.Start(myGen);
 		MessageCollector @object = new MessageCollector(myGen);
 		Cout.LogError("new -----");
 		collectorThread = new Thread(@object.run);
 		collectorThread.IsBackground = true;
 		collectorThread.Start();
-		timeConnected = currentTimeMillis();
 		connecting = false;
-		doSendMessage(new Message(-27));
 		return true;
 	}
 
@@ -435,79 +468,94 @@ public class Session_ME2 : ISession
 		sender.AddMessage(message);
 	}
 
-	private static void doSendMessage(Message m)
+	private static void doSendMessage(Message m, int expectedGen)
 	{
 		if (m == null)
 		{
 			return;
 		}
-		try
+		lock (sendStreamLock)
 		{
-			sbyte[] data = m.getData();
-			if (getKeyComplete)
+			if (expectedGen != _connGen || dos == null)
 			{
-				sbyte value = writeKey(m.command);
-				dos.Write(value);
+				return;
 			}
-			else
+			try
 			{
-				dos.Write(m.command);
-			}
-			if (data != null)
-			{
-				int num = data.Length;
+				sbyte[] data = m.getData();
 				if (getKeyComplete)
 				{
-					int num2 = writeKey((sbyte)(num >> 8));
-					dos.Write((sbyte)num2);
-					int num3 = writeKey((sbyte)(num & 0xFF));
-					dos.Write((sbyte)num3);
+					sbyte value = writeKey(m.command);
+					dos.Write(value);
 				}
 				else
 				{
-					dos.Write((ushort)num);
+					dos.Write(m.command);
 				}
-				if (getKeyComplete)
+				if (data != null)
 				{
-					for (int i = 0; i < data.Length; i++)
+					int num = data.Length;
+					if (getKeyComplete)
 					{
-						sbyte value2 = writeKey(data[i]);
-						dos.Write(value2);
+						int num2 = writeKey((sbyte)(num >> 8));
+						dos.Write((sbyte)num2);
+						int num3 = writeKey((sbyte)(num & 0xFF));
+						dos.Write((sbyte)num3);
 					}
-				}
-				sendByteCount += 5 + data.Length;
-			}
-			else
-			{
-				if (getKeyComplete)
-				{
-					int num4 = 0;
-					int num5 = writeKey((sbyte)(num4 >> 8));
-					dos.Write((sbyte)num5);
-					int num6 = writeKey((sbyte)(num4 & 0xFF));
-					dos.Write((sbyte)num6);
+					else
+					{
+						dos.Write((ushort)num);
+					}
+					if (getKeyComplete)
+					{
+						for (int i = 0; i < data.Length; i++)
+						{
+							sbyte value2 = writeKey(data[i]);
+							dos.Write(value2);
+						}
+					}
+					else
+					{
+						for (int j = 0; j < data.Length; j++)
+						{
+							dos.Write(data[j]);
+						}
+					}
+					sendByteCount += 5 + data.Length;
 				}
 				else
 				{
-					dos.Write((ushort)0);
+					if (getKeyComplete)
+					{
+						int num4 = 0;
+						int num5 = writeKey((sbyte)(num4 >> 8));
+						dos.Write((sbyte)num5);
+						int num6 = writeKey((sbyte)(num4 & 0xFF));
+						dos.Write((sbyte)num6);
+					}
+					else
+					{
+						dos.Write((ushort)0);
+					}
+					sendByteCount += 5;
 				}
-				sendByteCount += 5;
+				dos.Flush();
 			}
-			dos.Flush();
-		}
-		catch (Exception ex)
-		{
-			Debug.Log(ex.StackTrace);
+			catch (Exception ex)
+			{
+				Debug.Log(ex.StackTrace);
+			}
 		}
 	}
 
 	public static sbyte readKey(sbyte b)
 	{
 		sbyte[] array = key;
+		if (array == null || array.Length == 0) return b;
 		sbyte result = (sbyte)((array[curR++] & 0xFF) ^ (b & 0xFF));
-		if (curR >= key.Length)
+		if (curR >= array.Length)
 		{
-			curR %= (sbyte)key.Length;
+			curR %= (sbyte)array.Length;
 		}
 		return result;
 	}
@@ -515,10 +563,11 @@ public class Session_ME2 : ISession
 	public static sbyte writeKey(sbyte b)
 	{
 		sbyte[] array = key;
+		if (array == null || array.Length == 0) return b;
 		sbyte result = (sbyte)((array[curW++] & 0xFF) ^ (b & 0xFF));
-		if (curW >= key.Length)
+		if (curW >= array.Length)
 		{
-			curW %= (sbyte)key.Length;
+			curW %= (sbyte)array.Length;
 		}
 		return result;
 	}
@@ -578,9 +627,6 @@ public class Session_ME2 : ISession
 	private static void cleanNetwork()
 	{
 		Interlocked.Increment(ref _connGen);
-		key = null;
-		curR = 0;
-		curW = 0;
 		getKeyComplete = false;
 		try
 		{
@@ -602,20 +648,26 @@ public class Session_ME2 : ISession
 				try { sc.Close(); } catch { }
 				sc = null;
 			}
-			if (dataStream != null)
+			lock (sendStreamLock)
 			{
-				try { dataStream.Close(); } catch { }
-				dataStream = null;
-			}
-			if (dos != null)
-			{
-				try { dos.Close(); } catch { }
-				dos = null;
-			}
-			if (dis != null)
-			{
-				try { dis.Close(); } catch { }
-				dis = null;
+				key = null;
+				curR = 0;
+				curW = 0;
+				if (dataStream != null)
+				{
+					try { dataStream.Close(); } catch { }
+					dataStream = null;
+				}
+				if (dos != null)
+				{
+					try { dos.Close(); } catch { }
+					dos = null;
+				}
+				if (dis != null)
+				{
+					try { dis.Close(); } catch { }
+					dis = null;
+				}
 			}
 			sendThread = null;
 			collectorThread = null;

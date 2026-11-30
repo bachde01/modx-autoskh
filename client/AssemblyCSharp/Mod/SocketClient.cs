@@ -34,6 +34,7 @@ namespace AssemblyCSharp.Mod
             _stopping = true;
             lock (SendLock)
             {
+                _started = false;
                 _connected = false;
                 try { if (_writer != null) _writer.Close(); } catch { }
                 try { if (_client != null) _client.Close(); } catch { }
@@ -45,9 +46,12 @@ namespace AssemblyCSharp.Mod
 
         public static void Start()
         {
-            if (_started) return;
-            _started = true;
-            _stopping = false;
+            lock (SendLock)
+            {
+                if (_started) return;
+                _started = true;
+                _stopping = false;
+            }
 
             var t = new Thread(ConnectionLoop) { IsBackground = true, Name = "MX_SocketLoop" };
             t.Start();
@@ -60,6 +64,9 @@ namespace AssemblyCSharp.Mod
         {
             while (!_stopping)
             {
+                TcpClient cli = null;
+                StreamReader reader = null;
+                StreamWriter writer = null;
                 try
                 {
                     if (string.IsNullOrEmpty(Account.accountID))
@@ -69,22 +76,24 @@ namespace AssemblyCSharp.Mod
                     }
 
                     int port = Account.socketPort > 0 ? Account.socketPort : 20268;
-                    var cli = new TcpClient();
+                    cli = new TcpClient();
                     cli.NoDelay = true;
                     cli.Connect("127.0.0.1", port);
 
                     var stream = cli.GetStream();
-                    var reader = new StreamReader(stream, Encoding.UTF8);
-                    var writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+                    reader = new StreamReader(stream, Encoding.UTF8);
+                    writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
 
                     lock (SendLock)
                     {
                         _client = cli;
                         _writer = writer;
                         _connected = true;
+                        Outbox.Clear();
                     }
 
                     NetProfileMap.MarkSessionBound(mSystem.currentTimeMillis());
+                    GameEvents.ResetTelemetryCache();
                     SendHello();
 
                     string line;
@@ -107,6 +116,9 @@ namespace AssemblyCSharp.Mod
                         _writer = null;
                         _client = null;
                     }
+                    try { if (reader != null) reader.Close(); } catch { }
+                    try { if (writer != null) writer.Close(); } catch { }
+                    try { if (cli != null) cli.Close(); } catch { }
                 }
                 Thread.Sleep(2500);
             }
@@ -223,14 +235,45 @@ namespace AssemblyCSharp.Mod
                                 if (prof != null) GameEvents.ApplyProfile(prof);
                             }
                             break;
+                        case "account_update":
+                            if (data != null && data.IsObject)
+                            {
+                                var dict = (IDictionary)data;
+                                int newMap;
+                                if (dict.Contains("map_id") && data["map_id"] != null && int.TryParse(data["map_id"].ToString(), out newMap))
+                                {
+                                    if (Account.mapID != newMap)
+                                    {
+                                        Account.mapID = newMap;
+                                        if (AssemblyCSharp.Mod.Xmap.Pk9rXmap.IsXmapRunning) AssemblyCSharp.Mod.Xmap.XmapController.FinishXmap();
+                                    }
+                                }
+                                if (dict.Contains("zone_mode") && data["zone_mode"] != null)
+                                {
+                                    Account.zoneMode = data["zone_mode"].ToString().Trim().ToLower();
+                                }
+                                int newZone;
+                                if (dict.Contains("zone_id") && data["zone_id"] != null && int.TryParse(data["zone_id"].ToString(), out newZone))
+                                {
+                                    Account.zoneID = newZone;
+                                }
+                                int cx, cy;
+                                if (dict.Contains("coord_x") && data["coord_x"] != null && int.TryParse(data["coord_x"].ToString(), out cx)) Account.cxEnd = cx;
+                                if (dict.Contains("coord_y") && data["coord_y"] != null && int.TryParse(data["coord_y"].ToString(), out cy)) Account.cyEnd = cy;
+                                if (dict.Contains("proxy") && data["proxy"] != null) Account.proxy = data["proxy"].ToString().Trim();
+                                if (dict.Contains("proxy_type") && data["proxy_type"] != null) Account.proxyType = data["proxy_type"].ToString().Trim().ToLower();
+                            }
+                            break;
                         case "pause":
                             AutoGame.isPaused = true;
                             PickMob.IsTanSat = false;
                             PickMob.IsAutoPickItems = false;
+                            if (AssemblyCSharp.Mod.Xmap.Pk9rXmap.IsXmapRunning) AssemblyCSharp.Mod.Xmap.XmapController.FinishXmap();
                             AutoGame.SetState("PAUSED", "Tạm dừng theo lệnh QLTK");
                             break;
                         case "resume":
                             AutoGame.isPaused = false;
+                            AutoGame.isBoxDoneStop = false;
                             AutoGame.ResetNoExpTimer();
                             AutoGame.SetState("FARM", "Tiếp tục Auto");
                             break;
@@ -253,22 +296,22 @@ namespace AssemblyCSharp.Mod
                             break;
                         case "toggle_mob_graphics":
                             GameEvents.Profile.ShowMobGraphics = !GameEvents.Profile.ShowMobGraphics;
-                            GameScr.info1.addInfo(GameEvents.Profile.ShowMobGraphics ? "Đã HIỆN hình ảnh quái" : "Đã ẨN hình ảnh quái (siêu nhẹ)", 0);
+                            if (GameScr.info1 != null) GameScr.info1.addInfo(GameEvents.Profile.ShowMobGraphics ? "Đã HIỆN hình ảnh quái" : "Đã ẨN hình ảnh quái (siêu nhẹ)", 0);
                             break;
                         case "toggle_char_graphics":
                             GameEvents.Profile.ShowCharGraphics = !GameEvents.Profile.ShowCharGraphics;
-                            GameScr.info1.addInfo(GameEvents.Profile.ShowCharGraphics ? "Đã HIỆN nhân vật & phụ kiện" : "Đã ẨN nhân vật & phụ kiện (nhẹ VPS)", 0);
+                            if (GameScr.info1 != null) GameScr.info1.addInfo(GameEvents.Profile.ShowCharGraphics ? "Đã HIỆN nhân vật & phụ kiện" : "Đã ẨN nhân vật & phụ kiện (nhẹ VPS)", 0);
                             break;
                         case "toggle_inventory_mode":
                             GameEvents.Profile.HorizontalInventory = !GameEvents.Profile.HorizontalInventory;
                             if (GameCanvas.panel != null) GameCanvas.panel.RefreshInventoryLayout();
                             if (GameCanvas.panel2 != null) GameCanvas.panel2.RefreshInventoryLayout();
-                            GameScr.info1.addInfo(GameEvents.Profile.HorizontalInventory ? "Hành trang: NGANG (lưới 5 cột)" : "Hành trang: DỌC (chi tiết)", 0);
+                            if (GameScr.info1 != null) GameScr.info1.addInfo(GameEvents.Profile.HorizontalInventory ? "Hành trang: NGANG (lưới 5 cột)" : "Hành trang: DỌC (chi tiết)", 0);
                             break;
                         case "toggle_fast_attack":
                             GameEvents.Profile.FastAttackNoAnim = !GameEvents.Profile.FastAttackNoAnim;
                             if (GameEvents.Profile.FastAttackNoAnim) Attack.stopAutoAttack();
-                            GameScr.info1.addInfo(GameEvents.Profile.FastAttackNoAnim ? "Đã BẬT đánh quái xóa anim" : "Đã TẮT đánh quái xóa anim", 0);
+                            if (GameScr.info1 != null) GameScr.info1.addInfo(GameEvents.Profile.FastAttackNoAnim ? "Đã BẬT đánh quái xóa anim" : "Đã TẮT đánh quái xóa anim", 0);
                             break;
                         case "set_privacy":
                             if (data != null && data.IsObject && ((IDictionary)data).Contains("enabled"))

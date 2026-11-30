@@ -321,11 +321,15 @@ public class InfoMe
 
 	public void addInfo(string s, int Type)
 	{
-		if(s.Contains("tiềm năng") || s.Contains("potential"))
+		if (string.IsNullOrEmpty(s))
 		{
 			return;
 		}
-        GameEvents.InfoMe(s);
+		GameEvents.InfoMe(s);
+		if (s.Contains("tiềm năng") || s.Contains("potential"))
+		{
+			return;
+		}
 		s = Res.changeString(s);
 		if (info.infoWaitToShow.size() > 0 && s.Equals(((InfoItem)info.infoWaitToShow.lastElement()).s))
 		{

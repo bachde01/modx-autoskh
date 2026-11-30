@@ -57,7 +57,7 @@ window.MX.ProxyTab = (function () {
               : proxies.map((p, i) => `
                 <tr>
                   <td class="text-dim">${i + 1}</td>
-                  <td><span class="badge ${p.type === 'socks5' ? 'b-buff' : 'b-store'}">${esc(p.type.toUpperCase())}</span></td>
+                  <td><span class="badge ${p.type === 'socks5' ? 'b-buff' : 'b-store'}">${esc((p.type || 'http').toUpperCase())}</span></td>
                   <td><b>${privOn ? '•••.•••.•••:•••' : `${esc(p.host)}:${p.port}`}</b></td>
                   <td class="text-dim">${esc(priv.maskProxyUser(p.username))}</td>
                   <td>
@@ -76,6 +76,10 @@ window.MX.ProxyTab = (function () {
 
     document.getElementById('btn-prx-import').onclick = async () => {
       const raw = document.getElementById('prx-raw').value;
+      if (!raw.trim()) {
+        window.MX.toast('Vui lòng dán ít nhất 1 dòng proxy!', 'err');
+        return;
+      }
       const typ = document.getElementById('prx-type').value;
       try {
         const added = await window.MX.api.ImportProxies(raw, typ);
@@ -109,8 +113,12 @@ window.MX.ProxyTab = (function () {
 
     root.querySelectorAll('[data-delprx]').forEach((btn) => {
       btn.onclick = async () => {
-        await window.MX.api.DeleteProxies([btn.dataset.delprx]);
-        await window.MX.refreshBootstrap();
+        try {
+          await window.MX.api.DeleteProxies([btn.dataset.delprx]);
+          await window.MX.refreshBootstrap();
+        } catch (err) {
+          window.MX.toast(String(err), 'err');
+        }
       };
     });
   }

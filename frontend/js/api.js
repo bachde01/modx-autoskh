@@ -13,7 +13,8 @@ window.MX.api = new Proxy({}, {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ args }),
       });
-      const data = await res.json().catch(() => ({}));
+      const raw = await res.json().catch(() => ({}));
+      const data = (raw && typeof raw === 'object') ? raw : {};
       if (!res.ok || data.error) {
         throw new Error(data.error || `Lỗi API ${String(method)} (${res.status})`);
       }
@@ -119,6 +120,9 @@ window.MX.privacy = {
 window.MX.toast = function (msg, kind = 'info') {
   const stack = document.getElementById('toast-stack');
   if (!stack) return;
+  while (stack.children.length >= 5) {
+    stack.firstElementChild.remove();
+  }
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = window.MX.privacy ? window.MX.privacy.maskText(msg) : msg;
@@ -131,7 +135,8 @@ window.MX.esc = function (s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 };
 
 window.MX.modal = {
@@ -142,6 +147,7 @@ window.MX.modal = {
     foot.innerHTML = '';
     footerButtons.forEach((b) => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = `btn ${b.cls || 'btn-secondary'}`;
       btn.textContent = b.label;
       btn.onclick = b.onClick;
@@ -150,6 +156,9 @@ window.MX.modal = {
     document.getElementById('modal-backdrop').classList.remove('hidden');
   },
   close() {
+    if (window.MX._acc && window.MX._acc.ui) {
+      window.MX._acc.ui.xrayId = '';
+    }
     document.getElementById('modal-backdrop').classList.add('hidden');
   }
 };
@@ -162,5 +171,18 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', () => {
     const cm = document.getElementById('ctx-menu');
     if (cm) cm.classList.add('hidden');
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const cm = document.getElementById('ctx-menu');
+      if (cm && !cm.classList.contains('hidden')) {
+        cm.classList.add('hidden');
+        return;
+      }
+      const mb = document.getElementById('modal-backdrop');
+      if (mb && !mb.classList.contains('hidden')) {
+        window.MX.modal.close();
+      }
+    }
   });
 });

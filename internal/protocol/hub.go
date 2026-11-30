@@ -67,6 +67,7 @@ type TelemetryPayload struct {
 	Paused        bool             `json:"paused"`
 	BlackScreen   bool             `json:"black_screen"`
 	ActiveProxy   string           `json:"active_proxy"`
+	LootReady     bool             `json:"loot_ready"`
 	Loot          []model.LootItem `json:"loot,omitempty"`
 }
 
@@ -104,10 +105,11 @@ func (c *clientConn) send(cmd ServerCmd) error {
 
 // Handlers callback khi nhận gói từ client hoặc khi ngắt kết nối.
 type Handlers struct {
-	OnHello      func(accountID, username string, pid int, sig string)
-	OnTelemetry  func(accountID string, t TelemetryPayload)
-	OnEvent      func(accountID string, e EventPayload)
-	OnDisconnect func(accountID string)
+	ValidateHello func(accountID, username string, pid int, sig string) bool
+	OnHello       func(accountID, username string, pid int, sig string)
+	OnTelemetry   func(accountID string, t TelemetryPayload)
+	OnEvent       func(accountID string, e EventPayload)
+	OnDisconnect  func(accountID string)
 }
 
 // Hub quản lý kết nối TCP NDJSON duy nhất trên 127.0.0.1 (an toàn đa luồng, mỗi client 1 buffer riêng).
@@ -185,6 +187,9 @@ func (h *Hub) serveConn(conn net.Conn) {
 	defer conn.Close()
 	cc := &clientConn{conn: conn}
 
+	// Chặn kết nối ma / treo không gửi hello quá 20s làm rò rỉ goroutine & socket handle
+	_ = conn.SetReadDeadline(time.Now().Add(20 * time.Second))
+
 	scanner := bufio.NewScanner(conn)
 	// Buffer riêng 1MB cho mỗi tab, tuyệt đối không dùng chung buffer toàn cục!
 	buf := make([]byte, 0, 64*1024)
@@ -200,11 +205,33 @@ func (h *Hub) serveConn(conn net.Conn) {
 		if err := json.Unmarshal(line, &msg); err != nil {
 			continue
 		}
-		if msg.AccountID != "" && accountID == "" {
+		if accountID == "" {
+			if msg.Type != "hello" || msg.AccountID == "" {
+				return
+			}
+			if h.handlers.ValidateHello != nil && !h.handlers.ValidateHello(msg.AccountID, msg.Username, msg.PID, msg.BuildSig) {
+				_ = cc.send(ServerCmd{Cmd: "exit"})
+				return
+			}
 			accountID = msg.AccountID
 			cc.accountID = accountID
-			h.registerClient(accountID, cc)
+			if !h.registerClient(accountID, cc) {
+				return
+			}
+		} else {
+			if msg.AccountID != "" && msg.AccountID != accountID {
+				continue
+			}
+			if msg.Type == "hello" && h.handlers.ValidateHello != nil {
+				if !h.handlers.ValidateHello(accountID, msg.Username, msg.PID, msg.BuildSig) {
+					_ = cc.send(ServerCmd{Cmd: "exit"})
+					return
+				}
+			}
 		}
+		// Gia hạn deadline đọc gói tiếp theo (120s > ngưỡng Watchdog 75s)
+		_ = conn.SetReadDeadline(time.Now().Add(120 * time.Second))
+
 		switch msg.Type {
 		case "hello":
 			if h.handlers.OnHello != nil && accountID != "" {
@@ -234,14 +261,20 @@ func (h *Hub) serveConn(conn net.Conn) {
 	}
 }
 
-func (h *Hub) registerClient(accountID string, cc *clientConn) {
+func (h *Hub) registerClient(accountID string, cc *clientConn) bool {
 	h.mu.Lock()
+	if h.closed {
+		h.mu.Unlock()
+		_ = cc.conn.Close()
+		return false
+	}
 	old, exists := h.clients[accountID]
 	h.clients[accountID] = cc
 	h.mu.Unlock()
 	if exists && old != cc {
 		_ = old.conn.Close()
 	}
+	return true
 }
 
 func (h *Hub) unregisterClient(accountID string, cc *clientConn) bool {

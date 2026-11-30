@@ -10,9 +10,9 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static bool IsShowPanelMapTrans = true;
 
-		public static bool IsUseCapsuleNormal = false;
+		public static bool IsUseCapsuleNormal = true;
 
-		public static bool IsUseCapsuleVip = false;
+		public static bool IsUseCapsuleVip = true;
 
 		public static int IdMapCapsuleReturn = -1;
 
@@ -86,7 +86,11 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static void Info(string text)
 		{
-			if (text.Equals("Bạn chưa thể đến khu vực này"))
+			if (string.IsNullOrEmpty(text)) return;
+			string low = text.ToLower();
+			if (low.Contains("chưa thể đến") || low.Contains("không thể vào") ||
+				low.Contains("không thể đến") || low.Contains("chưa thể vào") ||
+				low.Contains("chưa đủ sức mạnh"))
 			{
 				XmapController.FinishXmap();
 			}
@@ -94,16 +98,17 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static bool XoaTauBay(object obj)
 		{
-			Teleport teleport = (Teleport)obj;
-			if (teleport.isMe)
+			Teleport teleport = obj as Teleport;
+			if (teleport != null && teleport.isMe)
 			{
-				Char.myCharz().isTeleport = false;
+				if (Char.myCharz() != null) Char.myCharz().isTeleport = false;
+				Controller.isStopReadMessage = false;
+				GameScr.lockTick = 0;
 				if (teleport.type == 0)
 				{
-					Controller.isStopReadMessage = false;
 					Char.ischangingMap = true;
 				}
-				Teleport.vTeleport.removeElement(teleport);
+				if (Teleport.vTeleport != null) Teleport.vTeleport.removeElement(teleport);
 				return true;
 			}
 			return false;
@@ -114,7 +119,11 @@ namespace AssemblyCSharp.Mod.Xmap
 			if (IsMapTransAsXmap)
 			{
 				XmapController.HideInfoDlg();
-				XmapController.StartRunToMapId(XmapData.GetIdMapFromPanelXmap(GameCanvas.panel.mapNames[selected]));
+				if (GameCanvas.panel != null && GameCanvas.panel.mapNames != null && selected >= 0 && selected < GameCanvas.panel.mapNames.Length)
+				{
+					int idMap = XmapData.GetIdMapFromPanelXmap(GameCanvas.panel.mapNames[selected]);
+					if (idMap >= 0) XmapController.StartRunToMapId(idMap);
+				}
 			}
 			else
 			{

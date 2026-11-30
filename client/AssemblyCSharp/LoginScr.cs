@@ -547,8 +547,8 @@ public class LoginScr : mScreen, IActionListener
 				timeLogin--;
 				if (timeLogin == 0)
 				{
-					Session_ME.gI().close();
-					GameCanvas.loginScr.doLogin();
+					if (!string.IsNullOrEmpty(AssemblyCSharp.Mod.LoadData.Account.username) && !Session_ME.gI().IsReadyForLogin()) { Session_ME.gI().close(); AssemblyCSharp.Mod.GameEvents.ScheduleReloginAfterClose(850L); }
+					else { if (string.IsNullOrEmpty(AssemblyCSharp.Mod.LoadData.Account.username)) Session_ME.gI().close(); GameCanvas.loginScr.doLogin(); }
 				}
 				lastTimeLogin = currTimeLogin;
 			}

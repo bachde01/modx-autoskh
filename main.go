@@ -27,6 +27,12 @@ var appIconBytes []byte
 
 func readSavedUIPort() int {
 	baseDir := resolveBaseDir()
+	if b, err := os.ReadFile(filepath.Join(baseDir, "data", "runtime", "ui_port.txt")); err == nil {
+		var runtimePort int
+		if _, err2 := fmt.Sscanf(strings.TrimSpace(string(b)), "%d", &runtimePort); err2 == nil && runtimePort >= 1024 && runtimePort <= 65535 {
+			return runtimePort
+		}
+	}
 	b, err := os.ReadFile(filepath.Join(baseDir, "data", "settings.json"))
 	if err != nil {
 		return 20269
@@ -93,7 +99,10 @@ func main() {
 		app.shutdown()
 		log.Fatalf("không thể mở cổng Web UI quanh 127.0.0.1:%d", uiPort)
 	}
-	app.activeUIPort = actualPort
+	app.SetActiveUIPort(actualPort)
+	uiPortFile := filepath.Join(app.store.RuntimeDir(), "ui_port.txt")
+	_ = os.WriteFile(uiPortFile, []byte(fmt.Sprintf("%d", actualPort)), 0o600)
+	defer os.Remove(uiPortFile)
 	uiURL := fmt.Sprintf("http://127.0.0.1:%d", actualPort)
 
 	httpSrv := &http.Server{

@@ -382,7 +382,7 @@ public class TileMap
 		catch (Exception)
 		{
 			Cout.println("Error Load Map");
-			GameMidlet.instance.exit();
+			if (string.IsNullOrEmpty(AssemblyCSharp.Mod.LoadData.Account.username)) GameMidlet.instance.exit();
 		}
 	}
 

@@ -259,11 +259,25 @@ namespace ProxyLib.Proxy
 
                     //  create new tcp client object to the proxy server
                     _tcpClient = new TcpClient();
-                    _tcpClient.SendTimeout = _sendTimeout;
-                    _tcpClient.ReceiveTimeout = _receiveTimeout;
+                    _tcpClient.SendTimeout = _sendTimeout > 0 ? _sendTimeout : WAIT_FOR_DATA_TIMEOUT;
+                    _tcpClient.ReceiveTimeout = _receiveTimeout > 0 ? _receiveTimeout : WAIT_FOR_DATA_TIMEOUT;
 
-                    // attempt to open the connection
-                    _tcpClient.Connect(_proxyHost, _proxyPort);
+                    // attempt to open the connection with bounded 15s timeout
+                    IAsyncResult ar = _tcpClient.BeginConnect(_proxyHost, _proxyPort, null, null);
+                    try
+                    {
+                        if (!ar.AsyncWaitHandle.WaitOne(15000, false))
+                        {
+                            try { _tcpClient.Close(); } catch { }
+                            _tcpClient = null;
+                            throw new SocketException(10060);
+                        }
+                        _tcpClient.EndConnect(ar);
+                    }
+                    finally
+                    {
+                        try { ar.AsyncWaitHandle.Close(); } catch { }
+                    }
                 }
                 else
                 {
@@ -279,9 +293,17 @@ namespace ProxyLib.Proxy
                 _tcpClient = null;
                 return rtn;
             }
-            catch (SocketException ex)
+            catch (Exception ex)
             {
-                throw new ProxyException(String.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", Utils.GetHost(_tcpClient), Utils.GetPort(_tcpClient)), ex);
+                string errHost = _proxyHost ?? Utils.GetHost(_tcpClient);
+                string errPort = _proxyPort > 0 ? _proxyPort.ToString(CultureInfo.InvariantCulture) : Utils.GetPort(_tcpClient);
+                if (_tcpClient != null && _tcpClient != _tcpClientCached)
+                {
+                    try { _tcpClient.Close(); } catch { }
+                    _tcpClient = null;
+                }
+                if (ex is ProxyException) throw;
+                throw new ProxyException(String.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", errHost, errPort), ex);
             }
         }
 
@@ -439,14 +461,14 @@ namespace ProxyLib.Proxy
             begin = line.IndexOf(" ") + 1;
             end = line.IndexOf(" ", begin);
 
-            val = line.Substring(begin, end - begin);
+            val = (end == -1) ? line.Substring(begin).Trim() : line.Substring(begin, end - begin);
             Int32 code = 0;
 
             if (!Int32.TryParse(val, out code))
                 throw new ProxyException(String.Format("An invalid response code was received from proxy destination.  Server response: {0}.", line));
 
             _respCode = (HttpResponseCodes)code;
-            _respText = line.Substring(end + 1).Trim();
+            _respText = (end == -1) ? string.Empty : line.Substring(end + 1).Trim();
         }
 
 

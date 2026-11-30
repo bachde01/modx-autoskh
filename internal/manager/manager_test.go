@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"hteam/modx-autoskh/internal/model"
+	"hteam/modx-autoskh/internal/protocol"
 	"hteam/modx-autoskh/internal/store"
 )
 
@@ -171,7 +172,7 @@ func TestProbeNROHandshakeViaHTTPProxy(t *testing.T) {
 		defer clientConn.Close()
 		buf := make([]byte, 512)
 		_, _ = clientConn.Read(buf)
-		upConn, err := net.Dial("tcp", fmt.Sprintf("%s:%d", nHost, nPort))
+		upConn, err := net.Dial("tcp", net.JoinHostPort(nHost, nPortStr))
 		if err != nil {
 			return
 		}
@@ -223,3 +224,90 @@ func TestStopAllTabsConcurrentClearsStateCleanly(t *testing.T) {
 		}
 	}
 }
+
+func TestTelemetryLootReadyPreventsFakeSKHDropOnLogin(t *testing.T) {
+	st, err := store.New(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.New: %v", err)
+	}
+	_ = st.SaveAccounts([]model.Account{{
+		ID:       "acc_loot",
+		Username: "tester",
+		ServerID: "sv1",
+	}})
+	m := New(st, nil)
+	defer m.cancel()
+
+	// Gói telemetry đầu tiên lúc mới vào game chưa tải xong ItemTemplates (LootReady == false)
+	m.handleTelemetry("acc_loot", protocol.TelemetryPayload{
+		CharName:  "tester",
+		LootReady: false,
+		Loot:      nil,
+	})
+	if len(st.GetLootHistory()) != 0 {
+		t.Fatalf("expected 0 loot history when LootReady=false")
+	}
+
+	// Gói telemetry kế tiếp khi túi/rương và ItemTemplates đã tải xong (có sẵn 1 Áo Songoku từ trước)
+	existingSKH := []model.LootItem{{
+		TemplateID: 0,
+		Name:       "Áo vải",
+		Type:       0,
+		IsSKH:      true,
+		SetName:    "Songoku",
+		Location:   "box",
+	}}
+	m.handleTelemetry("acc_loot", protocol.TelemetryPayload{
+		CharName:  "tester",
+		LootReady: true,
+		Loot:      existingSKH,
+	})
+	if got := len(st.GetLootHistory()); got != 0 {
+		t.Fatalf("expected baseline SKH on login NOT to trigger fake drop history, got %d entries", got)
+	}
+
+	// Khi thực sự nhặt thêm món SKH thứ 2 trong lúc farm -> phải ghi nhận NỔ SKH chuẩn xác
+	withNewDrop := append(existingSKH, model.LootItem{
+		TemplateID: 21,
+		Name:       "Găng vải",
+		Type:       2,
+		IsSKH:      true,
+		SetName:    "Songoku",
+		Location:   "bag",
+	})
+	m.handleTelemetry("acc_loot", protocol.TelemetryPayload{
+		CharName:  "tester",
+		LootReady: true,
+		Loot:      withNewDrop,
+	})
+	if got := len(st.GetLootHistory()); got != 1 {
+		t.Fatalf("expected 1 real SKH drop recorded, got %d", got)
+	}
+}
+
+func TestValidateHelloAllowsFastNewProcessAndBlocksStoppingCooldown(t *testing.T) {
+	st, err := store.New(t.TempDir())
+	if err != nil {
+		t.Fatalf("store.New: %v", err)
+	}
+	_ = st.SaveAccounts([]model.Account{{
+		ID:       "acc_fast",
+		Username: "fast_user",
+		ServerID: "sv1",
+	}})
+	m := New(st, nil)
+	defer m.cancel()
+
+	// Khi đang mở tab mới (launching=true, stopping=false, rt.PID=0), client kết nối nhanh KHÔNG được bị chặn
+	m.launching["acc_fast"] = true
+	if !m.validateHello("acc_fast", "fast_user", 12345, store.ComputeSessionSig("acc_fast")) {
+		t.Fatal("expected validateHello to allow newly launching process before PID is recorded")
+	}
+
+	// Khi đang trong pha chờ 2.5s đóng tab cũ (stopping=true), tiến trình cũ cố nối lại phải bị chặn
+	m.stopping["acc_fast"] = true
+	if m.validateHello("acc_fast", "fast_user", 99999999, store.ComputeSessionSig("acc_fast")) {
+		t.Fatal("expected validateHello to reject connection while stopping old process")
+	}
+}
+

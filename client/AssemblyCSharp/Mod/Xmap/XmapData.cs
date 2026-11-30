@@ -31,9 +31,13 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private long _capsuleWaitStartAt;
 
+		private static long _lastCapsuleUsedAt;
+
 		private Dictionary<int, List<MapNext>> _baseCache;
 
 		private int _baseCacheGender = -1;
+
+		private bool _baseCacheCanCold = false;
 
 		private static XmapData _Instance;
 
@@ -54,42 +58,67 @@ namespace AssemblyCSharp.Mod.Xmap
 			return _Instance;
 		}
 
+		public static void MarkCapsuleUsed()
+		{
+			_lastCapsuleUsedAt = mSystem.currentTimeMillis();
+		}
+
+		public void ResetLoading()
+		{
+			IsLoading = false;
+			IsLoadingCapsule = false;
+			Pk9rXmap.IsShowPanelMapTrans = true;
+		}
+
 		public void LoadLinkMaps()
 		{
 			IsLoading = true;
+			IsLoadingCapsule = false;
 		}
 
 		public void Update()
 		{
-			if (!IsLoadingCapsule)
+			try
 			{
-				LoadLinkMapBase();
-				if (CanUseCapsuleVip())
+				if (!IsLoadingCapsule)
 				{
-					XmapController.UseCapsuleVip();
-					IsLoadingCapsule = true;
-					_capsuleWaitStartAt = mSystem.currentTimeMillis();
+					LoadLinkMapBase();
+					List<int> walkWay = XmapAlgorithm.FindWay(TileMap.mapID, XmapController.IdMapEnd);
+					bool isShortWalk = walkWay != null && walkWay.Count <= 3;
+					if (!isShortWalk && CanUseCapsuleVip())
+					{
+						XmapController.UseCapsuleVip();
+						IsLoadingCapsule = true;
+						_capsuleWaitStartAt = mSystem.currentTimeMillis();
+					}
+					else if (!isShortWalk && CanUseCapsuleNormal())
+					{
+						XmapController.UseCapsuleNormal();
+						IsLoadingCapsule = true;
+						_capsuleWaitStartAt = mSystem.currentTimeMillis();
+					}
+					else
+					{
+						IsLoading = false;
+					}
 				}
-				else if (CanUseCapsuleNormal())
+				else if (!IsWaitInfoMapTrans())
 				{
-					XmapController.UseCapsuleNormal();
-					IsLoadingCapsule = true;
-					_capsuleWaitStartAt = mSystem.currentTimeMillis();
+					LoadLinkMapCapsule();
+					IsLoadingCapsule = false;
+					IsLoading = false;
 				}
-				else
+				else if (mSystem.currentTimeMillis() - _capsuleWaitStartAt > 3000L)
 				{
+					// Timeout 3s nếu mở capsule đang hồi chiêu -> tạm bỏ qua capsule 10s, đi bộ waypoint luôn không treo
+					_lastCapsuleUsedAt = mSystem.currentTimeMillis();
+					Pk9rXmap.IsShowPanelMapTrans = true;
+					IsLoadingCapsule = false;
 					IsLoading = false;
 				}
 			}
-			else if (!IsWaitInfoMapTrans())
+			catch
 			{
-				LoadLinkMapCapsule();
-				IsLoadingCapsule = false;
-				IsLoading = false;
-			}
-			else if (mSystem.currentTimeMillis() - _capsuleWaitStartAt > 3000L)
-			{
-				// Timeout 3s nếu mở capsule không phản hồi -> đi bộ qua waypoint luôn không treo
 				Pk9rXmap.IsShowPanelMapTrans = true;
 				IsLoadingCapsule = false;
 				IsLoading = false;
@@ -101,15 +130,19 @@ namespace AssemblyCSharp.Mod.Xmap
 			GroupMaps.Clear();
 			try
 			{
-				StreamReader streamReader = new StreamReader(path);
-				string text;
-				while ((text = streamReader.ReadLine()) != null)
+				using (StreamReader streamReader = new StreamReader(path))
 				{
-					text = text.Trim();
-					if (!text.StartsWith("#") && !text.Equals(""))
+					string text;
+					while ((text = streamReader.ReadLine()) != null)
 					{
-						List<int> idMaps = Array.ConvertAll(streamReader.ReadLine().Trim().Split(' '), (string s) => int.Parse(s)).ToList();
-						GroupMaps.Add(new GroupMap(text, idMaps));
+						text = text.Trim();
+						if (!text.StartsWith("#") && !text.Equals(""))
+						{
+							string line2 = streamReader.ReadLine();
+							if (line2 == null) break;
+							List<int> idMaps = Array.ConvertAll(line2.Trim().Split(' '), (string s) => int.Parse(s)).ToList();
+							GroupMaps.Add(new GroupMap(text, idMaps));
+						}
 					}
 				}
 			}
@@ -122,7 +155,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private void RemoveMapsHomeInGroupMaps()
 		{
-			int cgender = Char.myCharz().cgender;
+			int cgender = Char.myCharz() != null ? Char.myCharz().cgender : 0;
 			foreach (GroupMap groupMap in GroupMaps)
 			{
 				switch (cgender)
@@ -146,9 +179,11 @@ namespace AssemblyCSharp.Mod.Xmap
 		private void LoadLinkMapCapsule()
 		{
 			AddKeyLinkMaps(TileMap.mapID);
+			if (GameCanvas.panel == null || GameCanvas.panel.mapNames == null) return;
 			string[] mapNames = GameCanvas.panel.mapNames;
 			for (int i = 0; i < mapNames.Length; i++)
 			{
+				if (string.IsNullOrEmpty(mapNames[i])) continue;
 				int idMapFromName = GetIdMapFromName(mapNames[i]);
 				if (idMapFromName != -1)
 				{
@@ -161,7 +196,8 @@ namespace AssemblyCSharp.Mod.Xmap
 		private void LoadLinkMapBase()
 		{
 			int gender = Char.myCharz() != null ? Char.myCharz().cgender : 0;
-			if (_baseCache == null || _baseCacheGender != gender)
+			bool canCold = Char.myCharz() != null && Char.myCharz().taskMaint != null && Char.myCharz().taskMaint.taskId > 30;
+			if (_baseCache == null || _baseCacheGender != gender || _baseCacheCanCold != canCold)
 			{
 				MyLinkMaps = new Dictionary<int, List<MapNext>>();
 				LoadLinkMapsFromFile("TextData/LinkMapsXmap.txt");
@@ -171,6 +207,7 @@ namespace AssemblyCSharp.Mod.Xmap
 				LoadLinkMapToCold();
 				_baseCache = CloneLinkMaps(MyLinkMaps);
 				_baseCacheGender = gender;
+				_baseCacheCanCold = canCold;
 			}
 			else
 			{
@@ -252,7 +289,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private void LoadLinkMapsHome()
 		{
-			int cgender = Char.myCharz().cgender;
+			int cgender = Char.myCharz() != null ? Char.myCharz().cgender : 0;
 			int num = 21 + cgender;
 			int num2 = 7 * cgender;
 			LoadLinkMap(num2, num, TypeMapNext.AutoWaypoint, null);
@@ -261,7 +298,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private void LoadLinkMapSieuThi()
 		{
-			int cgender = Char.myCharz().cgender;
+			int cgender = Char.myCharz() != null ? Char.myCharz().cgender : 0;
 			int idMapNext = 24 + cgender;
 			int[] info = new int[2] { 10, 0 };
 			LoadLinkMap(84, idMapNext, TypeMapNext.NpcMenu, info);
@@ -269,7 +306,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private void LoadLinkMapToCold()
 		{
-			if (Char.myCharz().taskMaint.taskId > 30)
+			if (Char.myCharz() != null && Char.myCharz().taskMaint != null && Char.myCharz().taskMaint.taskId > 30)
 			{
 				int[] info = new int[2] { 12, 0 };
 				LoadLinkMap(19, 109, TypeMapNext.NpcMenu, info);
@@ -287,7 +324,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public bool CanGetMapNexts(int idMap)
 		{
-			return MyLinkMaps.ContainsKey(idMap);
+			return MyLinkMaps != null && MyLinkMaps.ContainsKey(idMap);
 		}
 
 		private void LoadLinkMap(int idMapStart, int idMapNext, TypeMapNext type, int[] info)
@@ -312,16 +349,22 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static int GetIdMapFromPanelXmap(string mapName)
 		{
-			return int.Parse(mapName.Split(':')[0]);
+			if (string.IsNullOrEmpty(mapName)) return -1;
+			int id;
+			return int.TryParse(mapName.Split(':')[0].Trim(), out id) ? id : -1;
 		}
 
 		public static Waypoint FindWaypoint(int idMap)
 		{
+			if (TileMap.vGo == null || TileMap.mapNames == null || idMap < 0 || idMap >= TileMap.mapNames.Length) return null;
+			string targetName = (TileMap.mapNames[idMap] ?? "").Trim();
+			if (string.IsNullOrEmpty(targetName)) return null;
 			for (int i = 0; i < TileMap.vGo.size(); i++)
 			{
 				Waypoint waypoint = (Waypoint)TileMap.vGo.elementAt(i);
-                if (XmapData.GetTextPopup(waypoint.popup).Equals(TileMap.mapNames[idMap]))
-                {
+				if (waypoint == null || waypoint.popup == null || waypoint.popup.says == null) continue;
+				if (string.Equals(XmapData.GetTextPopup(waypoint.popup), targetName, StringComparison.OrdinalIgnoreCase))
+				{
 					return waypoint;
 				}
 			}
@@ -348,6 +391,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static bool IsMyCharDie()
 		{
+			if (Char.myCharz() == null) return true;
 			if (Char.myCharz().statusMe != 14)
 			{
 				return Char.myCharz().cHP <= 0;
@@ -366,33 +410,23 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static int GetIdMapFromName(string mapName)
 		{
+			if (string.IsNullOrEmpty(mapName) || TileMap.mapNames == null || Char.myCharz() == null) return -1;
 			int cgender = Char.myCharz().cgender;
-			if (mapName.Equals("Về nhà"))
-			{
-				return 21 + cgender;
-			}
-			if (mapName.Equals("Trạm tàu vũ trụ"))
-			{
-				return 24 + cgender;
-			}
+			if (mapName.Equals("Về nhà")) return 21 + cgender;
+			if (mapName.Equals("Trạm tàu vũ trụ")) return 24 + cgender;
 			if (mapName.Contains("Về chỗ cũ: "))
 			{
 				mapName = mapName.Replace("Về chỗ cũ: ", "");
-				if (TileMap.mapNames[Pk9rXmap.IdMapCapsuleReturn].Equals(mapName))
+				int retId = Pk9rXmap.IdMapCapsuleReturn;
+				if (retId >= 0 && retId < TileMap.mapNames.Length && TileMap.mapNames[retId] != null && TileMap.mapNames[retId].Equals(mapName))
 				{
-					return Pk9rXmap.IdMapCapsuleReturn;
+					return retId;
 				}
-				if (mapName.Equals("Rừng đá"))
-				{
-					return -1;
-				}
+				if (mapName.Equals("Rừng đá")) return -1;
 			}
 			for (int i = 0; i < TileMap.mapNames.Length; i++)
 			{
-				if (mapName.Equals(TileMap.mapNames[i]))
-				{
-					return i;
-				}
+				if (TileMap.mapNames[i] != null && mapName.Equals(TileMap.mapNames[i])) return i;
 			}
 			return -1;
 		}
@@ -410,7 +444,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static bool CanUseCapsuleNormal()
 		{
-			if (!IsMyCharDie() && Pk9rXmap.IsUseCapsuleNormal)
+			if (!IsMyCharDie() && Pk9rXmap.IsUseCapsuleNormal && mSystem.currentTimeMillis() - _lastCapsuleUsedAt >= 10500L)
 			{
 				return HasItemCapsuleNormal();
 			}
@@ -419,20 +453,18 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static bool HasItemCapsuleNormal()
 		{
+			if (Char.myCharz() == null || Char.myCharz().arrItemBag == null) return false;
 			Item[] arrItemBag = Char.myCharz().arrItemBag;
 			for (int i = 0; i < arrItemBag.Length; i++)
 			{
-				if (arrItemBag[i] != null && arrItemBag[i].template.id == 193)
-				{
-					return true;
-				}
+				if (arrItemBag[i] != null && arrItemBag[i].template != null && arrItemBag[i].template.id == 193) return true;
 			}
 			return false;
 		}
 
 		private static bool CanUseCapsuleVip()
 		{
-			if (!IsMyCharDie() && Pk9rXmap.IsUseCapsuleVip)
+			if (!IsMyCharDie() && Pk9rXmap.IsUseCapsuleVip && mSystem.currentTimeMillis() - _lastCapsuleUsedAt >= 10500L)
 			{
 				return HasItemCapsuleVip();
 			}
@@ -441,13 +473,11 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static bool HasItemCapsuleVip()
 		{
+			if (Char.myCharz() == null || Char.myCharz().arrItemBag == null) return false;
 			Item[] arrItemBag = Char.myCharz().arrItemBag;
 			for (int i = 0; i < arrItemBag.Length; i++)
 			{
-				if (arrItemBag[i] != null && arrItemBag[i].template.id == 194)
-				{
-					return true;
-				}
+				if (arrItemBag[i] != null && arrItemBag[i].template != null && arrItemBag[i].template.id == 194) return true;
 			}
 			return false;
 		}

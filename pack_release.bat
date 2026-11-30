@@ -20,11 +20,18 @@ copy /Y "HDSD.md" "%STAGE%\" >nul
 copy /Y "HDSD.txt" "%STAGE%\" >nul
 xcopy /E /I /Y /Q "game" "%STAGE%\game" >nul
 
-REM Xoa sach moi file dang nhap / log tam truoc khi nen share
+REM Xoa sach moi file dang nhap / log / file rac tam truoc khi nen share
+del /f /q "*.exe~" 2>nul
+del /f /q "%STAGE%\*.exe~" 2>nul
+del /f /q "%STAGE%\*.log" 2>nul
+del /f /q "%STAGE%\game\*.log" 2>nul
 del /f /q "%STAGE%\game\Data\rms\acc" 2>nul
 del /f /q "%STAGE%\game\Data\rms\pass" 2>nul
 del /f /q "%STAGE%\game\Data\rms\userAo*" 2>nul
+del /f /q "%STAGE%\game\Data\rms\fake" 2>nul
+del /f /q "%STAGE%\game\Data\rms\check" 2>nul
 del /f /q "%STAGE%\game\Dragonboy_vn_v231_Data\output_log.txt" 2>nul
+del /f /q "%STAGE%\game\Dragonboy_vn_v231_Data\Managed\*.pdb" 2>nul
 del /f /q "%STAGE%\game\UpdateChar.txt" 2>nul
 del /f /q "%STAGE%\game\ReadChar.txt" 2>nul
 

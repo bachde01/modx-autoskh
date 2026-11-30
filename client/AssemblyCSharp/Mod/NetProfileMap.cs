@@ -17,8 +17,8 @@ namespace AssemblyCSharp.Mod
         private const string SessionKey = "HX9#2026!HTEAM@MODX";
         private const ulong ExpectedCoreHash = 0x260A4B9ED4A52607UL;
 
-        private static bool _peerAcked;
-        private static string _peerTag = "";
+        private static volatile bool _peerAcked;
+        private static volatile string _peerTag = "";
         private static long _connectedSinceMs = 0;
 
         public static bool IsSelfValid()

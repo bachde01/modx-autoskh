@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -32,14 +33,32 @@ func (t *TelegramClient) Send(token, chatID, dedupKey string, cooldown time.Dura
 		return errors.New("chưa cấu hình Bot Token hoặc Chat ID")
 	}
 
+	now := time.Now()
 	if dedupKey != "" && cooldown > 0 {
 		t.mu.Lock()
-		if prev, ok := t.lastSent[dedupKey]; ok && time.Since(prev) < cooldown {
+		if len(t.lastSent) > 256 {
+			for k, ts := range t.lastSent {
+				if now.Sub(ts) > 2*time.Hour {
+					delete(t.lastSent, k)
+				}
+			}
+		}
+		if prev, ok := t.lastSent[dedupKey]; ok && now.Sub(prev) < cooldown {
 			t.mu.Unlock()
 			return nil
 		}
-		t.lastSent[dedupKey] = time.Now()
+		t.lastSent[dedupKey] = now
 		t.mu.Unlock()
+	}
+
+	rollbackDedup := func() {
+		if dedupKey != "" && cooldown > 0 {
+			t.mu.Lock()
+			if ts, ok := t.lastSent[dedupKey]; ok && ts.Equal(now) {
+				delete(t.lastSent, dedupKey)
+			}
+			t.mu.Unlock()
+		}
 	}
 
 	payload := map[string]interface{}{
@@ -50,17 +69,23 @@ func (t *TelegramClient) Send(token, chatID, dedupKey string, cooldown time.Dura
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
+		rollbackDedup()
 		return err
 	}
 
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", token)
 	resp, err := t.httpCli.Post(url, "application/json", bytes.NewReader(body))
 	if err != nil {
+		rollbackDedup()
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		_ = resp.Body.Close()
+	}()
 
 	if resp.StatusCode >= 300 {
+		rollbackDedup()
 		return fmt.Errorf("telegram trả về mã %d", resp.StatusCode)
 	}
 	return nil

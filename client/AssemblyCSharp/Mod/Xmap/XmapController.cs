@@ -17,9 +17,23 @@ namespace AssemblyCSharp.Mod.Xmap
 
 
 
-		private const int TIME_DELAY_NEXTMAP = 120;
+		private const int TIME_DELAY_NEXTMAP_TDLT = 260;
 
-		private const int TIME_DELAY_RENEXTMAP = 350;
+		private const int TIME_DELAY_RENEXTMAP_TDLT = 420;
+
+		private const int TIME_DELAY_NEXTMAP_WALK = 850;
+
+		private const int TIME_DELAY_RENEXTMAP_WALK = 1350;
+
+		private static int GetDelayNextMap()
+		{
+			return AssemblyCSharp.Mod.GameEvents.IsTDLTActive() ? TIME_DELAY_NEXTMAP_TDLT : TIME_DELAY_NEXTMAP_WALK;
+		}
+
+		private static int GetDelayReNextMap()
+		{
+			return AssemblyCSharp.Mod.GameEvents.IsTDLTActive() ? TIME_DELAY_RENEXTMAP_TDLT : TIME_DELAY_RENEXTMAP_WALK;
+		}
 
 		private const int ID_ITEM_CAPSULE_VIP = 194;
 
@@ -45,6 +59,8 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static bool IsWaitNextMap;
 
+		private static int _sameStepRetries;
+
 		public static void Update()
 		{
 			if (XmapData.Instance().IsLoading)
@@ -64,8 +80,9 @@ namespace AssemblyCSharp.Mod.Xmap
 				if (IndexWay + 1 < WayXmap.Count && TileMap.mapID == WayXmap[IndexWay + 1])
 				{
 					IndexWay++;
+					_sameStepRetries = 0;
 					IsWaitNextMap = false;
-					Wait(TIME_DELAY_NEXTMAP);
+					Wait(GetDelayNextMap());
 					return;
 				}
 			}
@@ -78,6 +95,7 @@ namespace AssemblyCSharp.Mod.Xmap
 			{
 				XmapData.Instance().MyLinkMaps = null;
 				WayXmap = null;
+				_sameStepRetries = 0;
 				IsNextMapFailed = false;
 				return;
 			}
@@ -90,6 +108,7 @@ namespace AssemblyCSharp.Mod.Xmap
 				}
 				WayXmap = XmapAlgorithm.FindWay(TileMap.mapID, IdMapEnd);
 				IndexWay = 0;
+				_sameStepRetries = 0;
 				if (WayXmap == null)
 				{
 					GameScr.info1.addInfo("Không thể tìm thấy đường đi", 0);
@@ -108,22 +127,35 @@ namespace AssemblyCSharp.Mod.Xmap
 					Service.gI().returnTownFromDead();
 					IsWaitNextMap = true;
 					IsNextMapFailed = true;
-					Wait(TIME_DELAY_RENEXTMAP);
+					Wait(GetDelayReNextMap());
 				}
 				else if (XmapData.CanNextMap())
 				{
+					if (IndexWay + 1 >= WayXmap.Count)
+					{
+						FinishXmap();
+						return;
+					}
+					_sameStepRetries++;
+					if (_sameStepRetries > 5)
+					{
+						_sameStepRetries = 0;
+						IsNextMapFailed = true;
+						return;
+					}
 					NextMap(WayXmap[IndexWay + 1]);
 					IsWaitNextMap = true;
-					Wait(TIME_DELAY_RENEXTMAP);
+					Wait(GetDelayReNextMap());
 				}
 				else
 				{
-					Wait(TIME_DELAY_NEXTMAP);
+					Wait(GetDelayNextMap());
 				}
 			}
 			else if (IndexWay + 1 < WayXmap.Count && TileMap.mapID == WayXmap[IndexWay + 1])
 			{
 				IndexWay++;
+				_sameStepRetries = 0;
 				IsWaitNextMap = false;
 			}
 			else
@@ -158,7 +190,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static void ShowXmapMenu()
 		{
-            XmapData.Instance().LoadGroupMapsFromFile(Rms.GetiPhoneDocumentsPath() + "/GroupMapsXmap.txt");
+            XmapData.Instance().LoadGroupMapsFromFile("TextData/GroupMapsXmap.txt");
             MyVector myVector = new MyVector();
 			foreach (GroupMap groupMap in XmapData.Instance().GroupMaps)
 			{
@@ -170,14 +202,16 @@ namespace AssemblyCSharp.Mod.Xmap
       
         public static void ShowPanelXmap(List<int> idMaps)
 		{
+			if (idMaps == null || GameCanvas.panel == null) return;
 			Pk9rXmap.IsMapTransAsXmap = true;
 			int count = idMaps.Count;
 			GameCanvas.panel.mapNames = new string[count];
 			GameCanvas.panel.planetNames = new string[count];
 			for (int i = 0; i < count; i++)
 			{
-                string text = TileMap.mapNames[idMaps[i]];
-                GameCanvas.panel.mapNames[i] = idMaps[i] + ": " + text;
+                int mapId = idMaps[i];
+                string text = (TileMap.mapNames != null && mapId >= 0 && mapId < TileMap.mapNames.Length) ? TileMap.mapNames[mapId] : "";
+                GameCanvas.panel.mapNames[i] = mapId + ": " + text;
 				GameCanvas.panel.planetNames[i] = NetProfileMap.HudShortPrefix();
 			}
 			GameCanvas.panel.setTypeMapTrans();
@@ -186,16 +220,36 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		public static void StartRunToMapId(int idMap)
 		{
-			IdMapEnd = idMap;
+			if (!Pk9rXmap.IsXmapRunning || IdMapEnd != idMap)
+			{
+				IdMapEnd = idMap;
+				WayXmap = null;
+				IndexWay = 0;
+				_sameStepRetries = 0;
+				IsNextMapFailed = false;
+				IsWait = false;
+				IsWaitNextMap = false;
+				XmapData.Instance().ResetLoading();
+				XmapData.Instance().MyLinkMaps = null;
+			}
 			Pk9rXmap.IsXmapRunning = true;
 		}
 
 		public static void FinishXmap()
 		{
 			Pk9rXmap.IsXmapRunning = false;
+			_sameStepRetries = 0;
 			IsNextMapFailed = false;
+			IsWait = false;
+			IsWaitNextMap = false;
+			XmapData.Instance().ResetLoading();
 			XmapData.Instance().MyLinkMaps = null;
 			WayXmap = null;
+			Char.ischangingMap = false;
+			Char.isLoadingMap = false;
+			Controller.isStopReadMessage = false;
+			GameScr.lockTick = 0;
+			InfoDlg.hide();
 		}
 
 		public static void SaveIdMapCapsuleReturn()
@@ -257,10 +311,30 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static void NextMapNpcMenu(MapNext mapNext)
 		{
+			if (mapNext.Info == null || mapNext.Info.Length == 0) return;
 			int num = mapNext.Info[0];
 			Npc npc = GameScr.findNPCInMap((short)num);
 			if (npc == null) return;
 			MoveMyChar(npc.cx, npc.cy);
+			bool isStationMap = (TileMap.mapID == 24 || TileMap.mapID == 25 || TileMap.mapID == 26 || TileMap.mapID == 84);
+			if (isStationMap && GameCanvas.menu != null && GameCanvas.menu.showMenu && GameCanvas.menu.menuItems != null)
+			{
+				string kw = (mapNext.MapID == 24) ? "Trái Đất" : ((mapNext.MapID == 25) ? "Namếc" : ((mapNext.MapID == 26) ? "Xayda" : "Siêu thị"));
+				string kwAlt = (mapNext.MapID == 24) ? "trai dat" : ((mapNext.MapID == 25) ? "namek" : ((mapNext.MapID == 26) ? "xayda" : "sieu thi"));
+				for (int m = 0; m < GameCanvas.menu.menuItems.size(); m++)
+				{
+					Command cmd = GameCanvas.menu.menuItems.elementAt(m) as Command;
+					if (cmd != null && !string.IsNullOrEmpty(cmd.caption) &&
+					    (cmd.caption.IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0 ||
+					     cmd.caption.IndexOf(kwAlt, StringComparison.OrdinalIgnoreCase) >= 0))
+					{
+						GameCanvas.menu.menuSelectedItem = m;
+						Service.gI().confirmMenu((short)num, (sbyte)m);
+						GameCanvas.menu.showMenu = false;
+						return;
+					}
+				}
+			}
 			Service.gI().openMenu(num);
 			for (int i = 1; i < mapNext.Info.Length; i++)
 			{
@@ -273,6 +347,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static void NextMapNpcPanel(MapNext mapNext)
 		{
+			if (mapNext.Info == null || mapNext.Info.Length < 3) return;
 			int num = mapNext.Info[0];
 			int num2 = mapNext.Info[1];
 			int selected = mapNext.Info[2];
@@ -283,6 +358,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static void NextMapPosition(MapNext mapNext)
 		{
+			if (mapNext.Info == null || mapNext.Info.Length < 2) return;
 			int x = mapNext.Info[0];
 			int y = mapNext.Info[1];
 			MoveMyChar(x, y);
@@ -292,20 +368,30 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static void NextMapCapsule(MapNext mapNext)
 		{
+			if (mapNext.Info == null || mapNext.Info.Length < 1) return;
 			SaveIdMapCapsuleReturn();
+			XmapData.MarkCapsuleUsed();
 			int selected = mapNext.Info[0];
 			Service.gI().requestMapSelect(selected);
+			// Nếu lần tới vẫn chưa đổi map thì ép tính lại đường luôn vì gói capsule chỉ chọn được 1 lần
+			if (_sameStepRetries >= 2)
+			{
+				IsNextMapFailed = true;
+			}
 		}
 
 		public static void UseCapsuleNormal()
 		{
 			Pk9rXmap.IsShowPanelMapTrans = false;
+			if (Char.myCharz() == null) return;
 			Item[] arrItemBag = Char.myCharz().arrItemBag;
+			if (arrItemBag == null) return;
 			for (int i = 0; i < arrItemBag.Length; i++)
 			{
-				if (arrItemBag[i] != null && arrItemBag[i].template.id == 193)
+				if (arrItemBag[i] != null && arrItemBag[i].template != null && arrItemBag[i].template.id == 193)
 				{
-					Service.gI().useItem(0, 1, (sbyte)i, -1);
+					sbyte bagIdx = (sbyte)(arrItemBag[i].indexUI >= 0 ? arrItemBag[i].indexUI : i);
+					Service.gI().useItem(0, 1, bagIdx, -1);
 					break;
 				}
 			}
@@ -314,12 +400,15 @@ namespace AssemblyCSharp.Mod.Xmap
 		public static void UseCapsuleVip()
 		{
 			Pk9rXmap.IsShowPanelMapTrans = false;
+			if (Char.myCharz() == null) return;
 			Item[] arrItemBag = Char.myCharz().arrItemBag;
+			if (arrItemBag == null) return;
 			for (int i = 0; i < arrItemBag.Length; i++)
 			{
-				if (arrItemBag[i] != null && arrItemBag[i].template.id == 194)
+				if (arrItemBag[i] != null && arrItemBag[i].template != null && arrItemBag[i].template.id == 194)
 				{
-					Service.gI().useItem(0, 1, (sbyte)i, -1);
+					sbyte bagIdx = (sbyte)(arrItemBag[i].indexUI >= 0 ? arrItemBag[i].indexUI : i);
+					Service.gI().useItem(0, 1, bagIdx, -1);
 					break;
 				}
 			}
@@ -340,18 +429,19 @@ namespace AssemblyCSharp.Mod.Xmap
 			c.cvy = 0;
 			c.cx = x;
 			c.cy = y;
-			Service.gI().charMove();
-			c.cy = y + 1;
-			Service.gI().charMove();
-			c.cy = y;
+			c.cxSend = -1;
+			c.cySend = -1;
 			Service.gI().charMove();
 		}
 
 		private static void RequestChangeMap(Waypoint waypoint)
 		{
-			global::Char.myCharz().mobFocus = null;
-			global::Char.myCharz().npcFocus = null;
-			global::Char.myCharz().charFocus = null;
+			if (global::Char.myCharz() != null)
+			{
+				global::Char.myCharz().mobFocus = null;
+				global::Char.myCharz().npcFocus = null;
+				global::Char.myCharz().charFocus = null;
+			}
 			if (waypoint.isOffline)
 			{
 				Service.gI().getMapOffline();

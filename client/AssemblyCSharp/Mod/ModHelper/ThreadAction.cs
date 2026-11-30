@@ -7,9 +7,11 @@ namespace Mod.ModHelper
     {
         public static T gI { get; } = new T();
 
-        public bool IsActing => threadAction != null && threadAction.IsAlive;
+        public bool IsActing => _running && threadAction != null && threadAction.IsAlive;
 
+        private readonly object _sync = new object();
         protected Thread threadAction;
+        protected volatile bool _running;
 
         protected abstract void action();
 
@@ -21,21 +23,28 @@ namespace Mod.ModHelper
 
         public void toggle(bool? isActing = null)
         {
-            if (isActing == null) isActing = !IsActing;
-            if (isActing.Value)
+            lock (_sync)
             {
-                if (!IsActing) executeAction();
-            }
-            else if (IsActing)
-            {
-                try { threadAction.Abort(); } catch { }
+                if (isActing == null) isActing = !IsActing;
+                if (isActing.Value)
+                {
+                    if (!IsActing) executeAction();
+                }
+                else
+                {
+                    _running = false;
+                }
             }
         }
 
         protected void executeAction()
         {
-            threadAction = new Thread(action) { IsBackground = true };
-            threadAction.Start();
+            lock (_sync)
+            {
+                _running = true;
+                threadAction = new Thread(action) { IsBackground = true };
+                threadAction.Start();
+            }
         }
     }
 
@@ -45,7 +54,8 @@ namespace Mod.ModHelper
 
         protected override void action()
         {
-            while (true)
+            Thread self = Thread.CurrentThread;
+            while (_running && threadAction == self)
             {
                 try { update(); }
                 catch { }

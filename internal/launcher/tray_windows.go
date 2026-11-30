@@ -191,13 +191,18 @@ func RunTrayLoop(cb TrayCallbacks) {
 	defer trayHwnd.Store(0)
 
 	var hIcon uintptr
+	loadedIconFromFile := false
 	if cb.IconPath != "" {
 		if p, err := syscall.UTF16PtrFromString(cb.IconPath); err == nil {
 			hIcon, _, _ = procLoadImageW.Call(0, uintptr(unsafe.Pointer(p)), imageIcon, 16, 16, lrLoadFromFile)
+			loadedIconFromFile = hIcon != 0
 		}
 	}
 	if hIcon == 0 {
 		hIcon, _, _ = procLoadIconW.Call(0, idiApplication)
+	}
+	if loadedIconFromFile {
+		defer procDestroyIcon.Call(hIcon)
 	}
 
 	nid := notifyIconDataW{

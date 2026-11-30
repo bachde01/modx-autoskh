@@ -25,7 +25,20 @@ public class ItemOption
 			param *= 1000;
 		}
 		this.param = param;
-		optionTemplate = GameScr.gI().iOptionTemplates[optionTemplateId];
+		ItemOptionTemplate[] arr = (GameScr.gI() != null) ? GameScr.gI().iOptionTemplates : null;
+		if (arr != null && optionTemplateId >= 0 && optionTemplateId < arr.Length && arr[optionTemplateId] != null)
+		{
+			optionTemplate = arr[optionTemplateId];
+		}
+		else
+		{
+			optionTemplate = new ItemOptionTemplate
+			{
+				id = optionTemplateId,
+				name = "Opt #" + optionTemplateId + " (+#)",
+				type = -1
+			};
+		}
 	}
 
 	public string getOptionString()

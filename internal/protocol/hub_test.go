@@ -88,3 +88,55 @@ func TestHubConcurrentNDJSONNoCorruption(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateHelloRejectsZombieWithoutDisconnectingActiveTab(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+
+	hub := NewHub(port, Handlers{
+		ValidateHello: func(accountID, username string, pid int, sig string) bool {
+			return pid == 1111
+		},
+	})
+	if err := hub.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer hub.Close()
+
+	mainConn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mainConn.Close()
+	_, _ = mainConn.Write([]byte(`{"type":"hello","account_id":"acc_1","username":"u1","pid":1111}` + "\n"))
+	time.Sleep(50 * time.Millisecond)
+
+	// Tiến trình zombie (pid 9999) cố gửi hello đè lên acc_1 -> bị ValidateHello chặn mà KHÔNG làm đứt mainConn
+	zombieConn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zombieConn.Close()
+	_, _ = zombieConn.Write([]byte(`{"type":"hello","account_id":"acc_1","username":"u1","pid":9999}` + "\n"))
+	time.Sleep(60 * time.Millisecond)
+
+	if err := hub.SendTo("acc_1", ServerCmd{Cmd: "resume"}); err != nil {
+		t.Fatalf("expected active tab connection to remain alive, got err=%v", err)
+	}
+	_ = mainConn.SetReadDeadline(time.Now().Add(time.Second))
+	line, err := bufio.NewReader(mainConn).ReadString('\n')
+	if err != nil {
+		t.Fatalf("expected mainConn to receive ServerCmd after zombie attempt, got err=%v", err)
+	}
+	var got ServerCmd
+	if err := json.Unmarshal([]byte(line), &got); err != nil || got.Cmd != "resume" {
+		t.Fatalf("unexpected cmd on mainConn: %q err=%v", line, err)
+	}
+}

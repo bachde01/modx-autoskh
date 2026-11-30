@@ -114,6 +114,7 @@ public class TransportScr : mScreen, IActionListener
 
 	public override void update()
 	{
+		if (maxTime <= 0) maxTime = 1;
 		if (type == 0)
 		{
 			if (!isSpeed)
@@ -160,12 +161,17 @@ public class TransportScr : mScreen, IActionListener
 		{
 			time++;
 			last = curr;
+			if (transNow)
+			{
+				Service.gI().transportNow();
+				if (time > maxTime + 12) GameScr.gI().switchToMe();
+			}
 		}
 		if (isSpeed)
 		{
 			currSpeed += 3;
 		}
-		if (currSpeed >= GameCanvas.w / 2 + 30 && !transNow)
+		if ((currSpeed >= GameCanvas.w / 2 + 30 || time >= maxTime) && !transNow)
 		{
 			transNow = true;
 			Service.gI().transportNow();

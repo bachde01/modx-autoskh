@@ -38,19 +38,63 @@ namespace AssemblyCSharp.Mod
             if (string.IsNullOrEmpty(raw) || string.Equals(raw, "home", StringComparison.OrdinalIgnoreCase))
             {
                 TcpClient direct = new TcpClient();
-                IAsyncResult ar = direct.BeginConnect(targetHost, targetPort, null, null);
-                if (!ar.AsyncWaitHandle.WaitOne(15000, false))
+                IAsyncResult ar = null;
+                try
+                {
+                    ar = direct.BeginConnect(targetHost, targetPort, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(15000, false))
+                    {
+                        try { direct.Close(); } catch { }
+                        throw new SocketException(10060);
+                    }
+                    direct.EndConnect(ar);
+                    return ApplySocketTimeouts(direct);
+                }
+                catch
                 {
                     try { direct.Close(); } catch { }
-                    throw new SocketException(10060);
+                    throw;
                 }
-                direct.EndConnect(ar);
-                return ApplySocketTimeouts(direct);
+                finally
+                {
+                    if (ar != null)
+                    {
+                        try { ar.AsyncWaitHandle.Close(); } catch { }
+                    }
+                }
             }
 
             ProxyType proxyType = string.Equals(LoadData.Account.proxyType, "socks5", StringComparison.OrdinalIgnoreCase)
                 ? ProxyType.Socks5
                 : ProxyType.Http;
+
+            if (raw.StartsWith("socks5://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("socks://", StringComparison.OrdinalIgnoreCase))
+            {
+                proxyType = ProxyType.Socks5;
+                raw = raw.Substring(raw.IndexOf("://") + 3).Trim();
+            }
+            else if (raw.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || raw.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                proxyType = ProxyType.Http;
+                raw = raw.Substring(raw.IndexOf("://") + 3).Trim();
+            }
+
+            if (raw.IndexOf('@') > 0)
+            {
+                int atIdx = raw.LastIndexOf('@');
+                string authPart = raw.Substring(0, atIdx).Trim();
+                string hostPart = raw.Substring(atIdx + 1).Trim();
+                string[] hp = hostPart.Split(new char[] { ':' }, 2);
+                int parsedPort;
+                if (hp.Length < 2 || !int.TryParse(hp[1].Trim(), out parsedPort) || parsedPort <= 0 || parsedPort > 65535)
+                {
+                    throw new InvalidOperationException("Sai định dạng proxy: " + raw);
+                }
+                string[] up = authPart.Split(new char[] { ':' }, 2);
+                return ProxyFaker(proxyType, targetHost, targetPort, hp[0].Trim(), parsedPort,
+                    up.Length >= 1 ? up[0].Trim() : string.Empty,
+                    up.Length >= 2 ? up[1].Trim() : string.Empty);
+            }
 
             char sep = ':';
             if (raw.IndexOf('|') >= 0) sep = '|';
@@ -58,12 +102,12 @@ namespace AssemblyCSharp.Mod
 
             // Giới hạn tối đa 4 phần để bảo toàn mật khẩu proxy chứa dấu ':', '|', ','
             string[] parts = raw.Split(new char[] { sep }, 4);
-            if (parts.Length < 2)
+            int proxyPort;
+            if (parts.Length < 2 || !int.TryParse(parts[1].Trim(), out proxyPort) || proxyPort <= 0 || proxyPort > 65535)
             {
                 throw new InvalidOperationException("Sai định dạng proxy: " + raw);
             }
             string proxyHost = parts[0].Trim();
-            int proxyPort = int.Parse(parts[1].Trim());
             string username = parts.Length >= 3 ? parts[2].Trim() : string.Empty;
             string password = parts.Length >= 4 ? parts[3].Trim() : string.Empty;
             return ProxyFaker(proxyType, targetHost, targetPort, proxyHost, proxyPort, username, password);

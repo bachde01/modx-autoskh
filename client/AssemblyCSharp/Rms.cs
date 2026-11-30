@@ -179,41 +179,87 @@ public class Rms
 
 	private static void __saveRMS(string filename, sbyte[] data)
 	{
-		string text = GetiPhoneDocumentsPath() + "/" + filename;
-		FileStream fileStream = new FileStream(text, FileMode.Create);
-		fileStream.Write(ArrayCast.cast(data), 0, data.Length);
-		fileStream.Flush();
-		fileStream.Close();
-		Main.setBackupIcloud(text);
+		if (string.IsNullOrEmpty(filename) || data == null) return;
+		try
+		{
+			string dir = GetiPhoneDocumentsPath();
+			Directory.CreateDirectory(dir);
+			string text = dir + "/" + filename;
+			// Nếu file cache tài nguyên đã tồn tại đúng kích thước -> không ghi đè lại để tránh đụng độ I/O khi mở nhiều tab cùng lúc
+			if (filename.Length > 2 && (filename.StartsWith("x1") || filename.StartsWith("x2") || filename.StartsWith("x3") || filename.StartsWith("x4") || filename.StartsWith("NRdata") || filename.StartsWith("NRskill") || filename.StartsWith("NRitem") || filename.StartsWith("NRmap") || filename.StartsWith("eff") || filename.StartsWith("img")))
+			{
+				FileInfo fi = new FileInfo(text);
+				if (fi.Exists && fi.Length == data.Length)
+				{
+					return;
+				}
+			}
+			byte[] raw = ArrayCast.cast(data);
+			using (FileStream fileStream = new FileStream(text, FileMode.Create, FileAccess.Write, FileShare.ReadWrite))
+			{
+				fileStream.Write(raw, 0, raw.Length);
+				fileStream.Flush();
+			}
+			Main.setBackupIcloud(text);
+		}
+		catch (Exception)
+		{
+		}
 	}
 
 	private static sbyte[] __loadRMS(string filename)
 	{
-		try
+		if (string.IsNullOrEmpty(filename)) return null;
+		string path = GetiPhoneDocumentsPath() + "/" + filename;
+		for (int attempt = 0; attempt < 3; attempt++)
 		{
-			FileStream fileStream = new FileStream(GetiPhoneDocumentsPath() + "/" + filename, FileMode.Open);
-			byte[] array = new byte[fileStream.Length];
-			fileStream.Read(array, 0, array.Length);
-			fileStream.Close();
-			sbyte[] array2 = ArrayCast.cast(array);
-			return ArrayCast.cast(array);
+			try
+			{
+				if (!File.Exists(path)) return null;
+				using (FileStream fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+				{
+					byte[] array = new byte[fileStream.Length];
+					int offset = 0;
+					while (offset < array.Length)
+					{
+						int read = fileStream.Read(array, offset, array.Length - offset);
+						if (read <= 0) break;
+						offset += read;
+					}
+					return ArrayCast.cast(array);
+				}
+			}
+			catch (IOException)
+			{
+				if (attempt < 2) Thread.Sleep(15);
+			}
+			catch (Exception)
+			{
+				return null;
+			}
 		}
-		catch (Exception)
-		{
-			return null;
-		}
+		return null;
 	}
 
 	public static void clearAll()
 	{
-		Cout.LogError3("clean rms");
-		Directory.CreateDirectory(GetiPhoneDocumentsPath());
-		FileInfo[] files = new DirectoryInfo(GetiPhoneDocumentsPath() + "/").GetFiles();
-		FileInfo[] array = files;
-		FileInfo[] array2 = array;
-		foreach (FileInfo fileInfo in array2)
+		try
 		{
-			fileInfo.Delete();
+			// Khi chạy auto đa tab dùng chung thư mục Data/rms, tuyệt đối không xóa sạch cache của các tab khác đang chạy
+			if (!string.IsNullOrEmpty(AssemblyCSharp.Mod.LoadData.Account.username))
+			{
+				return;
+			}
+			Cout.LogError3("clean rms");
+			Directory.CreateDirectory(GetiPhoneDocumentsPath());
+			FileInfo[] files = new DirectoryInfo(GetiPhoneDocumentsPath() + "/").GetFiles();
+			foreach (FileInfo fileInfo in files)
+			{
+				try { fileInfo.Delete(); } catch { }
+			}
+		}
+		catch (Exception)
+		{
 		}
 	}
 

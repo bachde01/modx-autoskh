@@ -97,19 +97,13 @@ public class SmallImage
 
 	public static void createImage(int id)
 	{
+		if (imgNew == null || id < 0 || id >= imgNew.Length) return;
+		if (AssemblyCSharp.Mod.LoadData.Account.headlessMode)
+		{
+			imgNew[id] = new Small(imgEmpty, id);
+			return;
+		}
 		Res.outz("is request =" + id + " zoom=" + mGraphics.zoomLevel);
-		//if (mGraphics.zoomLevel == 1)
-		//{
-		//	Image image = GameCanvas.loadImage("/SmallImage/Small" + id + ".png");
-		//	if (image != null)
-		//	{
-		//		imgNew[id] = new Small(image, id);
-		//		return;
-		//	}
-		//	imgNew[id] = new Small(imgEmpty, id);
-		//	Service.gI().requestIcon(id);
-		//	return;
-		//}
 		Image image2 = GameCanvas.loadImage("/SmallImage/Small" + id + ".png");
 		if (image2 != null)
 		{
@@ -120,7 +114,7 @@ public class SmallImage
 		sbyte[] array = Rms.loadRMS(mGraphics.zoomLevel + "Small" + id);
 		if (array != null)
 		{
-			if (newSmallVersion != null && array.Length % 127 != newSmallVersion[id])
+			if (newSmallVersion != null && id < newSmallVersion.Length && array.Length % 127 != newSmallVersion[id])
 			{
 				flag = true;
 			}
@@ -150,6 +144,7 @@ public class SmallImage
 
 	public static void drawSmallImage(mGraphics g, int id, int x, int y, int transform, int anchor)
 	{
+		if (id < 0 || imgNew == null || id >= imgNew.Length) return;
 		if (imgbig == null)
 		{
 			Small small = imgNew[id];
@@ -197,6 +192,7 @@ public class SmallImage
 
 	public static void drawSmallImage(mGraphics g, int id, int f, int x, int y, int w, int h, int transform, int anchor)
 	{
+		if (id < 0 || imgNew == null || id >= imgNew.Length) return;
 		if (imgbig == null)
 		{
 			Small small = imgNew[id];

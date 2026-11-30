@@ -133,23 +133,27 @@ public class Main : MonoBehaviour
 
 	private void OnHideUnity(bool isGameShown)
 	{
-		if (!isGameShown)
-		{
-			Time.timeScale = 0f;
-		}
-		else
-		{
-			Time.timeScale = 1f;
-		}
 	}
 
 	private void OnGUI()
 	{
-		if (AssemblyCSharp.Mod.LoadData.Account.headlessMode)
+		if (AssemblyCSharp.Mod.LoadData.Account.headlessMode || count < 10)
 		{
 			return;
 		}
-		if (count >= 10)
+		EventType evtType = Event.current.type;
+		if (!Application.isFocused)
+		{
+			if (evtType == EventType.Repaint && paintCount <= updateCount)
+			{
+				GameMidlet.gameCanvas.paint(g);
+				paintCount++;
+				g.reset();
+			}
+			return;
+		}
+		checkInput(evtType);
+		if (evtType == EventType.Repaint)
 		{
 			if (fps == 0)
 			{
@@ -162,11 +166,7 @@ public class Main : MonoBehaviour
 				timefps = mSystem.currentTimeMillis();
 			}
 			fps++;
-			checkInput();
-            MainThreadDispatcher.update();
-            Session_ME.update();
-			Session_ME2.update();
-			if (Event.current.type.Equals(EventType.Repaint) && paintCount <= updateCount)
+			if (paintCount <= updateCount)
 			{
 				GameMidlet.gameCanvas.paint(g);
 				paintCount++;
@@ -308,12 +308,9 @@ public class Main : MonoBehaviour
 			up++;
 			setsizeChange();
 			updateCount++;
-			if (AssemblyCSharp.Mod.LoadData.Account.headlessMode)
-			{
-				MainThreadDispatcher.update();
-				Session_ME.update();
-				Session_ME2.update();
-			}
+			MainThreadDispatcher.update();
+			Session_ME.update();
+			Session_ME2.update();
 			ipKeyboard.update();
 			GameMidlet.gameCanvas.update();
 			Image.update();
@@ -336,30 +333,43 @@ public class Main : MonoBehaviour
 	{
 	}
 
-	private void checkInput()
+	private void checkInput(EventType evtType)
 	{
-		if (Input.GetMouseButtonDown(0))
+		if (evtType == EventType.Repaint)
 		{
-			Vector3 mousePosition = Input.mousePosition;
-			GameMidlet.gameCanvas.pointerPressed((int)(mousePosition.x / (float)mGraphics.zoomLevel), (int)(((float)Screen.height - mousePosition.y) / (float)mGraphics.zoomLevel) + mGraphics.addYWhenOpenKeyBoard);
-			lastMousePos.x = mousePosition.x / (float)mGraphics.zoomLevel;
-			lastMousePos.y = mousePosition.y / (float)mGraphics.zoomLevel + (float)mGraphics.addYWhenOpenKeyBoard;
+			if (Input.GetMouseButtonDown(0))
+			{
+				Vector3 mousePosition = Input.mousePosition;
+				GameMidlet.gameCanvas.pointerPressed((int)(mousePosition.x / (float)mGraphics.zoomLevel), (int)(((float)Screen.height - mousePosition.y) / (float)mGraphics.zoomLevel) + mGraphics.addYWhenOpenKeyBoard);
+				lastMousePos.x = mousePosition.x / (float)mGraphics.zoomLevel;
+				lastMousePos.y = mousePosition.y / (float)mGraphics.zoomLevel + (float)mGraphics.addYWhenOpenKeyBoard;
+			}
+			if (Input.GetMouseButton(0))
+			{
+				Vector3 mousePosition2 = Input.mousePosition;
+				GameMidlet.gameCanvas.pointerDragged((int)(mousePosition2.x / (float)mGraphics.zoomLevel), (int)(((float)Screen.height - mousePosition2.y) / (float)mGraphics.zoomLevel) + mGraphics.addYWhenOpenKeyBoard);
+				lastMousePos.x = mousePosition2.x / (float)mGraphics.zoomLevel;
+				lastMousePos.y = mousePosition2.y / (float)mGraphics.zoomLevel + (float)mGraphics.addYWhenOpenKeyBoard;
+			}
+			if (Input.GetMouseButtonUp(0))
+			{
+				Vector3 mousePosition3 = Input.mousePosition;
+				lastMousePos.x = mousePosition3.x / (float)mGraphics.zoomLevel;
+				lastMousePos.y = mousePosition3.y / (float)mGraphics.zoomLevel + (float)mGraphics.addYWhenOpenKeyBoard;
+				GameMidlet.gameCanvas.pointerReleased((int)(mousePosition3.x / (float)mGraphics.zoomLevel), (int)(((float)Screen.height - mousePosition3.y) / (float)mGraphics.zoomLevel) + mGraphics.addYWhenOpenKeyBoard);
+			}
+			if (isPC)
+			{
+				GameMidlet.gameCanvas.scrollMouse((int)(Input.GetAxis("Mouse ScrollWheel") * 10f));
+				float x = Input.mousePosition.x;
+				float y = Input.mousePosition.y;
+				int x2 = (int)x / mGraphics.zoomLevel;
+				int y2 = (Screen.height - (int)y) / mGraphics.zoomLevel;
+				GameMidlet.gameCanvas.pointerMouse(x2, y2);
+			}
+			return;
 		}
-		if (Input.GetMouseButton(0))
-		{
-			Vector3 mousePosition2 = Input.mousePosition;
-			GameMidlet.gameCanvas.pointerDragged((int)(mousePosition2.x / (float)mGraphics.zoomLevel), (int)(((float)Screen.height - mousePosition2.y) / (float)mGraphics.zoomLevel) + mGraphics.addYWhenOpenKeyBoard);
-			lastMousePos.x = mousePosition2.x / (float)mGraphics.zoomLevel;
-			lastMousePos.y = mousePosition2.y / (float)mGraphics.zoomLevel + (float)mGraphics.addYWhenOpenKeyBoard;
-		}
-		if (Input.GetMouseButtonUp(0))
-		{
-			Vector3 mousePosition3 = Input.mousePosition;
-			lastMousePos.x = mousePosition3.x / (float)mGraphics.zoomLevel;
-			lastMousePos.y = mousePosition3.y / (float)mGraphics.zoomLevel + (float)mGraphics.addYWhenOpenKeyBoard;
-			GameMidlet.gameCanvas.pointerReleased((int)(mousePosition3.x / (float)mGraphics.zoomLevel), (int)(((float)Screen.height - mousePosition3.y) / (float)mGraphics.zoomLevel) + mGraphics.addYWhenOpenKeyBoard);
-		}
-		if (Input.anyKeyDown && Event.current.type == EventType.KeyDown)
+		if (Input.anyKeyDown && evtType == EventType.KeyDown)
 		{
 			int num = MyKeyMap.map(Event.current.keyCode);
 			if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
@@ -379,22 +389,13 @@ public class Main : MonoBehaviour
 				GameMidlet.gameCanvas.keyPressedz(num);
 			}
 		}
-		if (Event.current.type == EventType.KeyUp)
+		if (evtType == EventType.KeyUp)
 		{
 			int num2 = MyKeyMap.map(Event.current.keyCode);
 			if (num2 != 0)
 			{
 				GameMidlet.gameCanvas.keyReleasedz(num2);
 			}
-		}
-		if (isPC)
-		{
-			GameMidlet.gameCanvas.scrollMouse((int)(Input.GetAxis("Mouse ScrollWheel") * 10f));
-			float x = Input.mousePosition.x;
-			float y = Input.mousePosition.y;
-			int x2 = (int)x / mGraphics.zoomLevel;
-			int y2 = (Screen.height - (int)y) / mGraphics.zoomLevel;
-			GameMidlet.gameCanvas.pointerMouse(x2, y2);
 		}
 	}
 

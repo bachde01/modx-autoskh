@@ -29,7 +29,9 @@ if not exist "%WINRES_BIN%" set WINRES_BIN=go-winres
 if errorlevel 1 exit /b 1
 
 echo === [4/4] Build ModX_HTeam_AutoSKH.exe (Go 1.20.14 - Win Server 2012 R2 den Win 11) ===
+del /f /q "*.exe~" 2>nul
 "%GO_BIN%" build -trimpath -ldflags "-w -s -H windowsgui" -o ModX_HTeam_AutoSKH.exe .
 if errorlevel 1 exit /b 1
+del /f /q "*.exe~" 2>nul
 
 echo === HOAN TAT! Mo ModX_HTeam_AutoSKH.exe de su dung ===

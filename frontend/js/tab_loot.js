@@ -4,17 +4,54 @@ window.MX = window.MX || {};
 window.MX.LootTab = (function () {
   const SLOTS = ['Áo', 'Quần', 'Găng', 'Giày', 'Rada'];
   let searchQ = '';
-  let planetFilter = 'all'; // 'all' | 'TĐ' | 'NM' | 'XD' | 'owned'
+  let planetFilter = 'all'; // 'all' | 'TĐ' | 'NM' | 'XD' | 'ALL' | 'owned'
+  let initialized = false;
 
   function renderCodeDigits(code) {
+    const esc = window.MX.esc;
     const parts = String(code || '0-0-0-0-0').split('-');
     return `<span class="skh-code" title="Áo - Quần - Găng - Giày - Rada">` +
-      parts.map((d) => `<span class="${Number(d) > 0 ? 'd-on' : 'd-0'}">${d}</span>`).join('<span class="d-sep">-</span>') +
+      parts.map((d) => `<span class="${Number(d) > 0 ? 'd-on' : 'd-0'}">${esc(d)}</span>`).join('<span class="d-sep">-</span>') +
       `</span>`;
   }
 
   function render() {
     const root = document.getElementById('tab-loot');
+    if (!root) return;
+    if (!initialized || !document.getElementById('loot-dynamic-body')) {
+      root.innerHTML = `
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <h3 style="color:#fde68a;">🏆 Danh Sách Set Kích Hoạt (Áo - Quần - Găng - Giày - Rada)</h3>
+            <span class="badge b-tag" title="Ví dụ: có 1 Áo + 1 Giày = 1-0-0-1-0; chưa có món nào = 0-0-0-0-0">Quy ước: 1-0-0-1-0 = 1 Áo, 1 Giày</span>
+          </div>
+          <div class="toolbar-group">
+            <input type="text" id="loot-search" placeholder="🔍 Tìm Set / Acc (vd SGK, Kirin, 1-0-0)..." style="width:270px;" />
+          </div>
+        </div>
+        <div class="chip-bar" id="loot-chips"></div>
+        <div id="loot-dynamic-body" style="display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;"></div>
+      `;
+      const inp = document.getElementById('loot-search');
+      if (inp) {
+        inp.value = searchQ;
+        inp.oninput = (e) => {
+          searchQ = e.target.value;
+          renderDynamic();
+        };
+      }
+      document.getElementById('loot-chips').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-pfilter]');
+        if (!btn) return;
+        planetFilter = btn.dataset.pfilter;
+        renderDynamic();
+      });
+      initialized = true;
+    }
+    renderDynamic();
+  }
+
+  function renderDynamic() {
     const st = window.MX.state;
     const rep = st.loot_report || { global_sets: [], accounts: [], total_skh: 0, total_stars: 0, total_complete_sets: 0 };
     const hist = st.loot_history || [];
@@ -22,6 +59,20 @@ window.MX.LootTab = (function () {
     const q = searchQ.trim().toLowerCase();
 
     const allSets = rep.global_sets || [];
+    const ownedSetCount = allSets.filter((s) => s.total_items > 0).length;
+
+    const chipsEl = document.getElementById('loot-chips');
+    if (chipsEl) {
+      chipsEl.innerHTML = [
+        ['all', `Tất cả (${allSets.length} set)`],
+        ['TĐ', 'Trái Đất (SGK · Kirin · TXH · Kaio)'],
+        ['NM', 'Namek (Ốc Tiêu · Daimao · Picolo · Nail)'],
+        ['XD', 'Xayda (Kakarot · Cadic M · Cadic · Nappa)'],
+        ['ALL', 'Dùng chung (Gohan · Champa)'],
+        ['owned', `Đang có đồ (${ownedSetCount})`],
+      ].map(([k, lbl]) => `<button type="button" class="chip ${planetFilter === k ? 'active' : ''}" data-pfilter="${k}">${lbl}</button>`).join('');
+    }
+
     const filteredSets = allSets.filter((s) => {
       if (planetFilter === 'owned' && !(s.total_items > 0)) return false;
       if ((planetFilter === 'TĐ' || planetFilter === 'NM' || planetFilter === 'XD' || planetFilter === 'ALL') && s.planet !== planetFilter) return false;
@@ -80,36 +131,17 @@ window.MX.LootTab = (function () {
       return hay.includes(q);
     });
 
-    const ownedSetCount = allSets.filter((s) => s.total_items > 0).length;
+    const prevAccScroll = document.getElementById('loot-acc-scroll')?.scrollTop || 0;
+    const prevHistScroll = document.getElementById('loot-hist-scroll')?.scrollTop || 0;
+    const bodyEl = document.getElementById('loot-dynamic-body');
+    if (!bodyEl) return;
 
-    root.innerHTML = `
-      <div class="toolbar">
-        <div class="toolbar-group">
-          <h3 style="color:#fde68a;">🏆 Danh Sách Set Kích Hoạt (Áo - Quần - Găng - Giày - Rada)</h3>
-          <span class="badge b-tag" title="Ví dụ: có 1 Áo + 1 Giày = 1-0-0-1-0; chưa có món nào = 0-0-0-0-0">Quy ước: 1-0-0-1-0 = 1 Áo, 1 Giày</span>
-        </div>
-        <div class="toolbar-group">
-          <input type="text" id="loot-search" value="${esc(searchQ)}" placeholder="🔍 Tìm Set / Acc (vd SGK, Kirin, 1-0-0)..." style="width:270px;" />
-        </div>
-      </div>
-
-      <div class="chip-bar">
-        ${[
-          ['all', `Tất cả (${allSets.length} set)`],
-          ['TĐ', 'Trái Đất (SGK · Kirin · TXH · Kaio)'],
-          ['NM', 'Namek (Ốc Tiêu · Daimao · Picolo · Nail)'],
-          ['XD', 'Xayda (Kakarot · Cadic M · Cadic · Nappa)'],
-          ['ALL', 'Dùng chung (Gohan · Champa)'],
-          ['owned', `Đang có đồ (${ownedSetCount})`],
-        ].map(([k, lbl]) => `<button class="chip ${planetFilter === k ? 'active' : ''}" data-pfilter="${k}">${lbl}</button>`).join('')}
-      </div>
-
+    bodyEl.innerHTML = `
       ${setsHtml}
-
       <div style="display:grid;grid-template-columns:1.45fr 1fr;gap:12px;flex:1;min-height:240px;">
         <div class="card" style="display:flex;flex-direction:column;overflow:hidden;">
           <div class="card-title">📦 Bảng SKH Theo Từng Tài Khoản (${filteredAccs.length} acc)</div>
-          <div class="table-wrap" style="border:none;">
+          <div class="table-wrap" id="loot-acc-scroll" style="border:none;">
             <table class="data-table">
               <thead><tr><th>Tài khoản</th><th>SV</th><th>Ma trận SKH (Áo-Quần-Găng-Giày-Rd)</th><th>Sao / Món lẻ</th></tr></thead>
               <tbody>
@@ -146,42 +178,32 @@ window.MX.LootTab = (function () {
 
         <div class="card" style="display:flex;flex-direction:column;overflow:hidden;">
           <div class="card-title">🔥 Lịch Sử Nổ SKH Gần Đây (${hist.length})</div>
-          <div class="table-wrap" style="border:none;">
+          <div class="table-wrap" id="loot-hist-scroll" style="border:none;">
             <table class="data-table">
               <thead><tr><th>Giờ</th><th>Acc</th><th>Món Nổ</th></tr></thead>
               <tbody>
                 ${hist.length === 0
                   ? `<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--text-dim);">Chưa ghi nhận món SKH mới nào.</td></tr>`
-                  : hist.slice(0, 80).map((h) => `
-                    <tr>
-                      <td class="text-dim">${new Date(h.found_at).toLocaleTimeString('vi-VN')}</td>
-                      <td><b>${esc(window.MX.privacy.maskUser(h.username, h.account_id))}</b></td>
-                      <td><span class="text-gold">${esc(h.item.slot)} Set ${esc(h.item.set_name)}</span>${h.item.stars > 0 ? ' (' + h.item.stars + '★)' : ''}</td>
-                    </tr>
-                  `).join('')}
+                  : hist.slice(0, 80).map((h) => {
+                    const it = h.item || {};
+                    return `
+                      <tr>
+                        <td class="text-dim">${h.found_at ? new Date(h.found_at).toLocaleTimeString('vi-VN') : '—'}</td>
+                        <td><b>${esc(window.MX.privacy.maskUser(h.username, h.account_id))}</b></td>
+                        <td><span class="text-gold">${esc(it.slot || '')} Set ${esc(it.set_name || '')}</span>${it.stars > 0 ? ' (' + it.stars + '★)' : ''}</td>
+                      </tr>
+                    `;
+                  }).join('')}
               </tbody>
             </table>
           </div>
         </div>
       </div>
     `;
-
-    root.querySelectorAll('button[data-pfilter]').forEach((btn) => {
-      btn.onclick = () => {
-        planetFilter = btn.dataset.pfilter;
-        render();
-      };
-    });
-
-    const inp = document.getElementById('loot-search');
-    if (inp) {
-      inp.oninput = (e) => {
-        searchQ = e.target.value;
-        render();
-        const el = document.getElementById('loot-search');
-        if (el) { el.focus(); el.setSelectionRange(searchQ.length, searchQ.length); }
-      };
-    }
+    const nextAccScroll = document.getElementById('loot-acc-scroll');
+    if (nextAccScroll && prevAccScroll > 0) nextAccScroll.scrollTop = prevAccScroll;
+    const nextHistScroll = document.getElementById('loot-hist-scroll');
+    if (nextHistScroll && prevHistScroll > 0) nextHistScroll.scrollTop = prevHistScroll;
   }
 
   return { render, renderCodeDigits };

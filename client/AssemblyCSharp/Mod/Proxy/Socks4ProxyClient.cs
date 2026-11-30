@@ -261,11 +261,25 @@ namespace ProxyLib.Proxy
 
                     //  create new tcp client object to the proxy server
                     _tcpClient = new TcpClient();
-                    _tcpClient.SendTimeout = _sendTimeout;
-                    _tcpClient.ReceiveTimeout = _receiveTimeout;
+                    _tcpClient.SendTimeout = _sendTimeout > 0 ? _sendTimeout : WAIT_FOR_DATA_TIMEOUT;
+                    _tcpClient.ReceiveTimeout = _receiveTimeout > 0 ? _receiveTimeout : WAIT_FOR_DATA_TIMEOUT;
 
-                    // attempt to open the connection
-                    _tcpClient.Connect(_proxyHost, _proxyPort);
+                    // attempt to open the connection with bounded 15s timeout
+                    IAsyncResult ar = _tcpClient.BeginConnect(_proxyHost, _proxyPort, null, null);
+                    try
+                    {
+                        if (!ar.AsyncWaitHandle.WaitOne(WAIT_FOR_DATA_TIMEOUT, false))
+                        {
+                            try { _tcpClient.Close(); } catch { }
+                            _tcpClient = null;
+                            throw new SocketException(10060);
+                        }
+                        _tcpClient.EndConnect(ar);
+                    }
+                    finally
+                    {
+                        try { ar.AsyncWaitHandle.Close(); } catch { }
+                    }
                 }
                 else
                 {
@@ -283,7 +297,15 @@ namespace ProxyLib.Proxy
             }
             catch (Exception ex)
             {
-                throw new ProxyException(String.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", Utils.GetHost(_tcpClient), Utils.GetPort(_tcpClient)), ex);
+                string errHost = _proxyHost ?? Utils.GetHost(_tcpClient);
+                string errPort = _proxyPort > 0 ? _proxyPort.ToString(CultureInfo.InvariantCulture) : Utils.GetPort(_tcpClient);
+                if (_tcpClient != null && _tcpClient != _tcpClientCached)
+                {
+                    try { _tcpClient.Close(); } catch { }
+                    _tcpClient = null;
+                }
+                if (ex is ProxyException) throw;
+                throw new ProxyException(String.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", errHost, errPort), ex);
             }
         }
 
@@ -371,9 +393,13 @@ namespace ProxyLib.Proxy
 
             // create an 8 byte response array  
             byte[] response = new byte[8];
-            
-            // read the resonse from the network stream
-            proxy.Read(response, 0, 8);
+            int totalRead = 0;
+            while (totalRead < 8)
+            {
+                int got = proxy.Read(response, totalRead, 8 - totalRead);
+                if (got <= 0) throw new ProxyException("Unexpected EOF while reading SOCKS4 response.");
+                totalRead += got;
+            }
 
             //  evaluate the reply code for an error condition
             if (response[1] != SOCKS4_CMD_REPLY_REQUEST_GRANTED)

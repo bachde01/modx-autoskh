@@ -13,6 +13,11 @@ release/
 *.exe
 *.exe~
 *.syso
+*.bak
+*.tmp
+output_log.txt
+UpdateChar.txt
+ReadChar.txt
 Win
 client/AssemblyCSharp/bin/
 client/AssemblyCSharp/obj/

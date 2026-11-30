@@ -1092,7 +1092,8 @@ public class Char : IMapObject
 
     public static void SetPendingDanhHieu(int charId, short effId, int durSec)
     {
-        if (effId <= 0) return;
+        if (effId <= 0 || AssemblyCSharp.Mod.LoadData.Account.headlessMode || !AssemblyCSharp.Mod.GameEvents.Profile.ShowCharGraphics) return;
+        if (_pendingDanhHieu.Count > 64) _pendingDanhHieu.Clear();
         _pendingDanhHieu[charId] = new long[] { effId, durSec > 0 ? durSec : 60 };
     }
 
@@ -1427,7 +1428,7 @@ public class Char : IMapObject
             {
                 AutoGame.isPetProtect = true;
             }
-            if (info.Contains("cho con") && myPet != null && myPet.cHP > 0)
+            if (info.Contains("cho con") && cHP > 0 && AssemblyCSharp.Mod.GameEvents.HasAnyBeanInBag())
             {
                 GameScr.gI().doUseHP();
             }
@@ -6312,10 +6313,7 @@ public class Char : IMapObject
     {
         try
         {
-            if (!AssemblyCSharp.Mod.GameEvents.Profile.ShowCharGraphics)
-            {
-                return;
-            }
+            if (!AssemblyCSharp.Mod.GameEvents.Profile.ShowCharGraphics) return;
             long now = mSystem.currentTimeMillis();
             long[] pending;
             if (_pendingDanhHieu.TryGetValue(charID, out pending))
@@ -6630,7 +6628,7 @@ public class Char : IMapObject
 
     public void searchFocus()
     {
-        if (AutoGame.isAuto)
+        if (AutoGame.isAuto && !AutoGame.isPaused)
         {
             return;
         }
@@ -6920,7 +6918,7 @@ public class Char : IMapObject
 
     public void clearFocus(int index)
     {
-        if (AutoGame.isAuto)
+        if (AutoGame.isAuto && !AutoGame.isPaused)
         {
             return;
         }
@@ -6997,7 +6995,7 @@ public class Char : IMapObject
 
     public void findNextFocusByKey()
     {
-        if (AutoGame.isAuto)
+        if (AutoGame.isAuto && !AutoGame.isPaused)
         {
             return;
         }
@@ -7407,7 +7405,7 @@ public class Char : IMapObject
 
     public void focusManualTo(object objectz)
     {
-        if (AutoGame.isAuto)
+        if (AutoGame.isAuto && !AutoGame.isPaused)
         {
             return;
         }

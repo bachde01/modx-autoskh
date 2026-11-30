@@ -9,7 +9,12 @@ public class ItemTemplates
 
 	public static ItemTemplate get(short id)
 	{
-		return (ItemTemplate)itemTemplates.get(id);
+		ItemTemplate it = (ItemTemplate)itemTemplates.get(id);
+		if (it != null)
+		{
+			return it;
+		}
+		return new ItemTemplate(id, 99, 3, "Item #" + id, string.Empty, 0, 0, 0, -1, false);
 	}
 
 	public static short getPart(short itemTemplateID)

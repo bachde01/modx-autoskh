@@ -206,9 +206,13 @@ namespace ProxyLib.Proxy
 
             // create an 8 byte response array  
             byte[] response = new byte[8];
-
-            // read the resonse from the network stream
-            proxy.Read(response, 0, 8);
+            int totalRead = 0;
+            while (totalRead < 8)
+            {
+                int got = proxy.Read(response, totalRead, 8 - totalRead);
+                if (got <= 0) throw new ProxyLib.Proxy.Exceptions.ProxyException("Unexpected EOF while reading SOCKS4a response.");
+                totalRead += got;
+            }
 
             //  evaluate the reply code for an error condition
             if (response[1] != SOCKS4_CMD_REPLY_REQUEST_GRANTED)

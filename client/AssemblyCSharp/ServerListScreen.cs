@@ -573,9 +573,7 @@ public class ServerListScreen : mScreen, IActionListener
 			dataOutputStream.close();
 			SplashScr.loadIP();
 		}
-		catch (Exception)
-		{
-		}
+		catch (Exception) { }
 	}
 
 	public static bool allServerConnected()
@@ -624,15 +622,13 @@ public class ServerListScreen : mScreen, IActionListener
 			dataInputStream.close();
 			SplashScr.loadIP();
 		}
-		catch (Exception)
-		{
-		}
+		catch (Exception) { getServerList(linkDefault); }
 	}
 
 	public override void switchToMe()
 	{
 		EffectManager.remove();
-		GameCanvas.connect();
+		if (string.IsNullOrEmpty(AssemblyCSharp.Mod.LoadData.Account.username) || !AssemblyCSharp.Mod.GameEvents.HasLoggedInOnce) GameCanvas.connect();
 		GameScr.cmy = 0;
 		GameScr.cmx = 0;
 		initCommand();

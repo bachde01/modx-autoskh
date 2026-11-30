@@ -18,101 +18,107 @@ window.MX.state = {
 
 let lastStateSeq = 0;
 let hdrObserverStarted = false;
+let syncingHeader = false;
 
 function syncHeaderState() {
+  if (syncingHeader) return;
   const meta = window.MX.state.layout;
   if (!meta || !meta.t1) return;
-
-  if (meta.pt && document.title !== meta.pt) {
-    document.title = meta.pt;
-  }
-
-  const sidebar = document.querySelector('.sidebar');
-  if (sidebar) {
-    let slot = document.getElementById('app-hdr-slot');
-    const hiddenSlot = !slot || !sidebar.contains(slot) || (() => {
-      const cs = getComputedStyle(slot);
-      const rc = slot.getBoundingClientRect();
-      return cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.45 || rc.width < 40 || rc.height < 20;
-    })();
-    if (hiddenSlot) {
-      if (slot) slot.remove();
-      slot = document.createElement('div');
-      slot.className = 'brand';
-      slot.id = 'app-hdr-slot';
-      slot.innerHTML = `<div class="brand-logo-wrap" id="hdr-glyph"></div><div class="brand-text"><div class="brand-title" id="hdr-t1"></div><div class="brand-sub" id="hdr-t2"></div></div>`;
-      sidebar.insertBefore(slot, sidebar.firstChild);
+  syncingHeader = true;
+  try {
+    if (meta.pt && document.title !== meta.pt) {
+      document.title = meta.pt;
     }
-    slot.style.setProperty('display', 'flex', 'important');
-    slot.style.setProperty('visibility', 'visible', 'important');
-    slot.style.setProperty('opacity', '1', 'important');
 
-    const gBox = document.getElementById('hdr-glyph');
-    if (gBox) {
-      let img = gBox.querySelector('img');
-      if (!img || img.src !== meta.glyph) {
-        gBox.innerHTML = '';
-        img = document.createElement('img');
-        img.className = 'brand-logo';
-        img.alt = meta.full || meta.t1;
-        img.src = meta.glyph;
-        gBox.appendChild(img);
+    const sidebar = document.querySelector('.sidebar');
+    if (sidebar) {
+      let slot = document.getElementById('app-hdr-slot');
+      const hiddenSlot = !slot || !sidebar.contains(slot) || (() => {
+        const cs = getComputedStyle(slot);
+        const rc = slot.getBoundingClientRect();
+        return cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.45 || rc.width < 40 || rc.height < 20;
+      })();
+      if (hiddenSlot) {
+        if (slot) slot.remove();
+        slot = document.createElement('div');
+        slot.className = 'brand';
+        slot.id = 'app-hdr-slot';
+        slot.innerHTML = `<div class="brand-logo-wrap" id="hdr-glyph"></div><div class="brand-text"><div class="brand-title" id="hdr-t1"></div><div class="brand-sub" id="hdr-t2"></div></div>`;
+        sidebar.insertBefore(slot, sidebar.firstChild);
+        slot.style.setProperty('display', 'flex', 'important');
+        slot.style.setProperty('visibility', 'visible', 'important');
+        slot.style.setProperty('opacity', '1', 'important');
       }
-      gBox.style.setProperty('display', 'flex', 'important');
-      gBox.style.setProperty('visibility', 'visible', 'important');
-      img.style.setProperty('display', 'block', 'important');
-      img.style.setProperty('opacity', '1', 'important');
+
+      const gBox = document.getElementById('hdr-glyph');
+      if (gBox) {
+        let img = gBox.querySelector('img');
+        if (!img || img.getAttribute('src') !== meta.glyph) {
+          gBox.innerHTML = '';
+          img = document.createElement('img');
+          img.className = 'brand-logo';
+          img.alt = meta.full || meta.t1;
+          img.setAttribute('src', meta.glyph || '');
+          gBox.appendChild(img);
+          gBox.style.setProperty('display', 'flex', 'important');
+          gBox.style.setProperty('visibility', 'visible', 'important');
+          img.style.setProperty('display', 'block', 'important');
+          img.style.setProperty('opacity', '1', 'important');
+        }
+      }
+
+      const t1 = document.getElementById('hdr-t1');
+      const t2 = document.getElementById('hdr-t2');
+      if (t1 && t1.textContent !== meta.t1) t1.textContent = meta.t1;
+      if (t2 && t2.textContent !== (meta.sub || meta.t2)) t2.textContent = meta.sub || meta.t2;
+
+      const foot = document.getElementById('hdr-foot');
+      const wantFoot = `${meta.full || meta.t1} · Tray 24/7`;
+      if (foot && foot.textContent !== wantFoot) foot.textContent = wantFoot;
     }
 
-    const t1 = document.getElementById('hdr-t1');
-    const t2 = document.getElementById('hdr-t2');
-    if (t1 && t1.textContent !== meta.t1) t1.textContent = meta.t1;
-    if (t2 && t2.textContent !== (meta.sub || meta.t2)) t2.textContent = meta.sub || meta.t2;
-
-    const foot = document.getElementById('hdr-foot');
-    const wantFoot = `${meta.full || meta.t1} · Tray 24/7`;
-    if (foot && foot.textContent !== wantFoot) foot.textContent = wantFoot;
-  }
-
-  // Nhãn góc dưới nhẹ nhàng, tự phục hồi nếu bị ẩn/xóa trên DOM
-  let corner = document.getElementById('ui-corner-tag');
-  const cornerMissing = !corner || !document.body.contains(corner) || (() => {
-    const cs = getComputedStyle(corner);
-    return cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.35;
-  })();
-  if (cornerMissing) {
-    if (corner) corner.remove();
-    corner = document.createElement('div');
-    corner.id = 'ui-corner-tag';
-    corner.className = 'wm-corner';
-    document.body.appendChild(corner);
-  }
-  const wantLabel = meta.full || meta.t1;
-  if (corner.dataset.fp !== meta.fp || !corner.querySelector('img') || !corner.textContent.includes(wantLabel)) {
-    corner.dataset.fp = meta.fp || '';
-    corner.innerHTML = '';
-    const ci = document.createElement('img');
-    ci.src = meta.glyph;
-    ci.alt = wantLabel;
-    const cs = document.createElement('span');
-    cs.textContent = wantLabel;
-    corner.appendChild(ci);
-    corner.appendChild(cs);
-  }
-  corner.style.setProperty('display', 'inline-flex', 'important');
-  corner.style.setProperty('visibility', 'visible', 'important');
-  corner.style.setProperty('opacity', '1', 'important');
-
-  // Khóa giao diện an toàn nếu binary bị chỉnh sửa sai chữ ký
-  const locked = Boolean((window.MX.state.summary && window.MX.state.summary.sync_locked) || meta.ok === false);
-  const lockBar = document.getElementById('sync-lock-bar');
-  if (lockBar) {
-    if (locked) {
-      lockBar.classList.remove('hidden');
-      lockBar.textContent = '⚠ Phát hiện bản cài đặt đã bị chỉnh sửa trái phép — chức năng tự động đã được tạm khóa. Vui lòng dùng bản gốc!';
-    } else {
-      lockBar.classList.add('hidden');
+    // Nhãn góc dưới nhẹ nhàng, tự phục hồi nếu bị ẩn/xóa trên DOM
+    let corner = document.getElementById('ui-corner-tag');
+    const cornerMissing = !corner || !document.body.contains(corner) || (() => {
+      const cs = getComputedStyle(corner);
+      return cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') < 0.35;
+    })();
+    if (cornerMissing) {
+      if (corner) corner.remove();
+      corner = document.createElement('div');
+      corner.id = 'ui-corner-tag';
+      corner.className = 'wm-corner';
+      document.body.appendChild(corner);
+      corner.style.setProperty('display', 'inline-flex', 'important');
+      corner.style.setProperty('visibility', 'visible', 'important');
+      corner.style.setProperty('opacity', '1', 'important');
     }
+    const wantLabel = meta.full || meta.t1;
+    if (corner.dataset.fp !== (meta.fp || '') || !corner.querySelector('img') || !corner.textContent.includes(wantLabel)) {
+      corner.dataset.fp = meta.fp || '';
+      corner.innerHTML = '';
+      const ci = document.createElement('img');
+      ci.setAttribute('src', meta.glyph || '');
+      ci.alt = wantLabel;
+      const cs = document.createElement('span');
+      cs.textContent = wantLabel;
+      corner.appendChild(ci);
+      corner.appendChild(cs);
+    }
+
+    // Khóa giao diện an toàn nếu binary bị chỉnh sửa sai chữ ký
+    const locked = Boolean((window.MX.state.summary && window.MX.state.summary.sync_locked) || meta.ok === false);
+    const lockBar = document.getElementById('sync-lock-bar');
+    if (lockBar) {
+      if (locked) {
+        lockBar.classList.remove('hidden');
+        lockBar.textContent = '⚠ Phát hiện bản cài đặt đã bị chỉnh sửa trái phép — chức năng tự động đã được tạm khóa. Vui lòng dùng bản gốc!';
+      } else {
+        lockBar.classList.add('hidden');
+      }
+    }
+  } finally {
+    syncingHeader = false;
   }
 }
 
@@ -121,8 +127,6 @@ function bindLayoutWatch() {
   hdrObserverStarted = true;
   if (typeof MutationObserver !== 'undefined') {
     const obs = new MutationObserver(() => syncHeaderState());
-    const sb = document.querySelector('.sidebar');
-    if (sb) obs.observe(sb, { childList: true, subtree: true, attributes: true, characterData: true });
     obs.observe(document.body, { childList: true });
   }
   setInterval(syncHeaderState, 2500);
@@ -168,7 +172,7 @@ window.MX.refreshBootstrap = async function () {
 function applyLiveSnapshot(snap) {
   if (!snap) return;
   if (typeof snap.state_seq === 'number' && snap.state_seq > 0) {
-    if (snap.state_seq < lastStateSeq) {
+    if (snap.state_seq < lastStateSeq && (lastStateSeq - snap.state_seq) <= 10) {
       return;
     }
     lastStateSeq = snap.state_seq;
@@ -301,14 +305,22 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btn-toggle-autorun').onclick = async () => {
-    const next = !window.MX.state.summary.auto_running;
-    await window.MX.api.ToggleAutoRun(next);
-    window.MX.toast(next ? 'Đã bật chế độ tự động xoay vòng dàn acc!' : 'Đã tắt xoay vòng tự động.', next ? 'ok' : 'info');
+    try {
+      const next = !window.MX.state.summary.auto_running;
+      await window.MX.api.ToggleAutoRun(next);
+      window.MX.toast(next ? 'Đã bật chế độ tự động xoay vòng dàn acc!' : 'Đã tắt xoay vòng tự động.', next ? 'ok' : 'info');
+    } catch (err) {
+      window.MX.toast(String(err), 'err');
+    }
   };
 
   document.getElementById('btn-stop-all').onclick = async () => {
-    await window.MX.api.StopAllTabs();
-    window.MX.toast('Đã đóng toàn bộ cửa sổ game.');
+    try {
+      await window.MX.api.StopAllTabs();
+      window.MX.toast('Đã đóng toàn bộ cửa sổ game.');
+    } catch (err) {
+      window.MX.toast(String(err), 'err');
+    }
   };
 
   document.getElementById('btn-toggle-privacy').onclick = async () => {
@@ -331,14 +343,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   };
 
   document.getElementById('btn-arrange-grid').onclick = async () => {
-    await window.MX.api.ArrangeWindows();
-    window.MX.toast('Đã sắp xếp lưới cửa sổ game!', 'ok');
+    try {
+      await window.MX.api.ArrangeWindows();
+      window.MX.toast('Đã sắp xếp lưới cửa sổ game!', 'ok');
+    } catch (err) {
+      window.MX.toast(String(err), 'err');
+    }
   };
 
   const logDrawer = document.getElementById('log-drawer');
   document.getElementById('btn-toggle-logs').onclick = () => logDrawer.classList.toggle('collapsed');
   document.getElementById('btn-close-logs').onclick = () => logDrawer.classList.add('collapsed');
-  document.getElementById('btn-clear-logs').onclick = () => window.MX.api.ClearLogs();
+  document.getElementById('btn-clear-logs').onclick = async () => {
+    try {
+      await window.MX.api.ClearLogs();
+    } catch (err) {
+      window.MX.toast(String(err), 'err');
+    }
+  };
 
   const quitBtn = document.getElementById('btn-quit-app');
   if (quitBtn) {
@@ -360,6 +382,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.runtime.EventsOn('state_update', (snap) => applyLiveSnapshot(snap));
   } else if (typeof EventSource !== 'undefined') {
     const es = new EventSource('/api/events');
+    es.addEventListener('open', () => {
+      lastStateSeq = 0;
+    });
     es.addEventListener('state_update', (ev) => {
       try {
         applyLiveSnapshot(JSON.parse(ev.data));

@@ -4480,7 +4480,6 @@ public class GameScr : mScreen, IChatable
         //	autoPlay();
         //}
         //updateXoSo();
-        Thread.Sleep(2);
         mSystem.checkAdComlete();
 		//SmallImage.update();
 		try
@@ -4516,11 +4515,11 @@ public class GameScr : mScreen, IChatable
 			GameCanvas.debug("E3", 0);
 			for (int i = 0; i < vCharInMap.size(); i++)
 			{
-				((Char)vCharInMap.elementAt(i)).update();
+				((Char)vCharInMap.elementAt(i))?.update();
 			}
-			for (int j = 0; j < Teleport.vTeleport.size(); j++)
+			for (int j = Teleport.vTeleport.size() - 1; j >= 0; j--)
 			{
-				((Teleport)Teleport.vTeleport.elementAt(j)).update();
+				((Teleport)Teleport.vTeleport.elementAt(j))?.update();
 			}
 			Char.myCharz().update();
 			if (Char.myCharz().statusMe == 1)
@@ -4534,12 +4533,12 @@ public class GameScr : mScreen, IChatable
 			GameCanvas.debug("E5x", 0);
 			for (int k = 0; k < vMob.size(); k++)
 			{
-				((Mob)vMob.elementAt(k)).update();
+				((Mob)vMob.elementAt(k))?.update();
 			}
 			GameCanvas.debug("E6", 0);
 			for (int l = 0; l < vNpc.size(); l++)
 			{
-				((Npc)vNpc.elementAt(l)).update();
+				((Npc)vNpc.elementAt(l))?.update();
 			}
 			nSkill = onScreenSkill.Length;
 			for (int num = onScreenSkill.Length - 1; num >= 0; num--)
@@ -4573,7 +4572,7 @@ public class GameScr : mScreen, IChatable
 			GameCanvas.debug("E10", 0);
 			for (int m = 0; m < vItemMap.size(); m++)
 			{
-				((ItemMap)vItemMap.elementAt(m)).update();
+				((ItemMap)vItemMap.elementAt(m))?.update();
 			}
 			GameCanvas.debug("E11", 0);
 			GameCanvas.debug("E13", 0);
@@ -4930,11 +4929,11 @@ public class GameScr : mScreen, IChatable
 		//EffecMn.paintLayer2(g);
 		for (int num = 0; num < vMob.size(); num++)
 		{
-			((Mob)vMob.elementAt(num)).paint(g);
+			((Mob)vMob.elementAt(num))?.paint(g);
 		}
 		for (int num2 = 0; num2 < Teleport.vTeleport.size(); num2++)
 		{
-			((Teleport)Teleport.vTeleport.elementAt(num2)).paint(g);
+			((Teleport)Teleport.vTeleport.elementAt(num2))?.paint(g);
 		}
 		for (int num3 = 0; num3 < vCharInMap.size(); num3++)
 		{
@@ -4976,7 +4975,7 @@ public class GameScr : mScreen, IChatable
 		}
 		for (int num5 = 0; num5 < vItemMap.size(); num5++)
 		{
-			((ItemMap)vItemMap.elementAt(num5)).paint(g);
+			((ItemMap)vItemMap.elementAt(num5))?.paint(g);
 		}
 		g.translate(0, -GameCanvas.transY);
 		GameCanvas.debug("PA9", 1);
@@ -5429,7 +5428,7 @@ public class GameScr : mScreen, IChatable
 		for (int i = 0; i < vNpc.size(); i++)
 		{
 			Npc npc = (Npc)vNpc.elementAt(i);
-			if (npc.template.npcTemplateId == id)
+			if (npc != null && npc.template != null && npc.template.npcTemplateId == id)
 			{
 				return npc;
 			}
@@ -5442,7 +5441,7 @@ public class GameScr : mScreen, IChatable
 		for (int i = 0; i < vCharInMap.size(); i++)
 		{
 			Char @char = (Char)vCharInMap.elementAt(i);
-			if (@char.charID == charId)
+			if (@char != null && @char.charID == charId)
 			{
 				return @char;
 			}
@@ -5452,6 +5451,7 @@ public class GameScr : mScreen, IChatable
 
 	public static Mob findMobInMap(sbyte mobIndex)
 	{
+		if (vMob == null || mobIndex < 0 || mobIndex >= vMob.size()) return null;
 		return (Mob)vMob.elementAt(mobIndex);
 	}
 
@@ -5460,7 +5460,7 @@ public class GameScr : mScreen, IChatable
 		for (int i = 0; i < vMob.size(); i++)
 		{
 			Mob mob = (Mob)vMob.elementAt(i);
-			if (mob.mobId == mobId)
+			if (mob != null && mob.mobId == mobId)
 			{
 				return mob;
 			}
@@ -5473,7 +5473,7 @@ public class GameScr : mScreen, IChatable
 		for (int i = 0; i < vNpc.size(); i++)
 		{
 			Npc npc = (Npc)vNpc.elementAt(i);
-			if (npc.template.npcTemplateId == getTaskNpcId())
+			if (npc != null && npc.template != null && npc.template.npcTemplateId == getTaskNpcId())
 			{
 				return npc;
 			}
@@ -6437,10 +6437,10 @@ public class GameScr : mScreen, IChatable
 
 	public void onChatFromMe(string text, string to)
 	{
-		if (text == "hs")
+		if (AssemblyCSharp.Mod.Xmap.Pk9rXmap.Chat(text) || PickMob.Chat(text))
 		{
-			AutoGame.isAuto = false;
-			PickMob.IsTanSat = false;
+			ChatTextField.gI().isShow = false;
+			return;
 		}
 	
 		Res.outz("CHAT");

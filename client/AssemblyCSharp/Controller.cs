@@ -468,6 +468,7 @@ public class Controller : IMessageHandler
 					else
 					{
 						GameScr.startFlyText("-" + num92, mob7.x, mob7.y - mob7.h, 0, -2, mFont.ORANGE);
+						if (PickMob.IsTanSat && Char.myCharz() != null && (num91 == Char.myCharz().charID || num91 == -Char.myCharz().charID)) AssemblyCSharp.Mod.AutoGame.RecordExpHit();
 					}
 				}
 				if (b32 == 6)
@@ -3336,7 +3337,7 @@ public class Controller : IMessageHandler
 				sbyte type3 = msg.reader().readByte();
 				short id = msg.reader().readShort();
 				string info = msg.reader().readUTF();
-				GameCanvas.panel.saleRequest(type3, info, id);
+				if (AssemblyCSharp.Mod.AutoGame.isAuto && !AssemblyCSharp.Mod.AutoGame.isPaused && AssemblyCSharp.Mod.AutoGame.isSellMode) { Service.gI().saleItem(1, type3, id); GameCanvas.endDlg(); } else GameCanvas.panel.saleRequest(type3, info, id);
 				break;
 			}
 			case 6:
@@ -3453,6 +3454,7 @@ public class Controller : IMessageHandler
 				GameCanvas.debug("SA76v3", 2);
 				@char.charFocus = null;
 				@char.mobFocus = @char.attMobs[0];
+				if (PickMob.IsTanSat && Char.myCharz() != null && @char.charID == -Char.myCharz().charID) AssemblyCSharp.Mod.AutoGame.RecordExpHit();
 				Char[] array4 = new Char[10];
 				num = 0;
 				try
@@ -3535,12 +3537,10 @@ public class Controller : IMessageHandler
 				if (num > 0)
 				{
 					@char.attMobs = new Mob[num];
-					for (num = 0; num < @char.attMobs.Length; num++)
-					{
-						@char.attMobs[num] = array2[num];
-					}
+					for (num = 0; num < @char.attMobs.Length; num++) @char.attMobs[num] = array2[num];
 					@char.charFocus = null;
 					@char.mobFocus = @char.attMobs[0];
+					if (PickMob.IsTanSat && Char.myCharz() != null && @char.charID == -Char.myCharz().charID) AssemblyCSharp.Mod.AutoGame.RecordExpHit();
 				}
 				break;
 			}
@@ -4038,15 +4038,10 @@ public class Controller : IMessageHandler
 					if (num184 > 1)
 					{
 						mob16.setInjure();
+						if (PickMobController.IsRecentSelfOrPetHit(mob16)) AssemblyCSharp.Mod.AutoGame.RecordExpHit();
 					}
 					bool flag9 = false;
-					try
-					{
-						flag9 = msg.reader().readBoolean();
-					}
-					catch (Exception)
-					{
-					}
+					try { flag9 = msg.reader().readBoolean(); } catch (Exception) { }
 					sbyte b66 = msg.reader().readByte();
 					if (b66 != -1)
 					{
@@ -4112,6 +4107,7 @@ public class Controller : IMessageHandler
 				try
 				{
 					int num193 = msg.readInt3Byte();
+					if (num193 > 0 && PickMobController.IsRecentSelfOrPetHit(mob21)) AssemblyCSharp.Mod.AutoGame.RecordExpHit();
 					if (msg.reader().readBool())
 					{
 						GameScr.startFlyText("-" + num193, mob21.x, mob21.y - mob21.h, 0, -2, mFont.FATAL);
@@ -4125,12 +4121,10 @@ public class Controller : IMessageHandler
 					{
 						ItemMap itemMap4 = new ItemMap(msg.reader().readShort(), msg.reader().readShort(), mob21.x, mob21.y, msg.reader().readShort(), msg.reader().readShort());
 						int num195 = (itemMap4.playerId = msg.reader().readInt());
+						if (PickMob.IsTanSat && Char.myCharz() != null && (num195 == Char.myCharz().charID || num195 == -Char.myCharz().charID)) AssemblyCSharp.Mod.AutoGame.RecordExpHit();
 						Res.outz("playerid= " + num195 + " my id= " + Char.myCharz().charID);
 						GameScr.vItemMap.addElement(itemMap4);
-						if (Res.abs(itemMap4.y - Char.myCharz().cy) < 24 && Res.abs(itemMap4.x - Char.myCharz().cx) < 24)
-						{
-							Char.myCharz().charFocus = null;
-						}
+						if (Res.abs(itemMap4.y - Char.myCharz().cy) < 24 && Res.abs(itemMap4.x - Char.myCharz().cx) < 24) Char.myCharz().charFocus = null;
 					}
 				}
 				catch (Exception ex39)

@@ -524,14 +524,9 @@ public class GameCanvas : IActionListener
     }
     public static void FixBug2()
     {
-        if (GameCanvas.currentScreen != GameScr.instance)
-        {
-            return;
-        }
-        if (GameCanvas.bug2 > 75)
-        {
-            Main.exit();
-        }
+        if (GameCanvas.currentScreen != GameScr.instance) return;
+        if (AutoGame.isAuto) { GameCanvas.bug2 = 0; return; }
+        if (GameCanvas.bug2 > 75) Main.exit();
         if (GameCanvas.lastMap != TileMap.mapID || !Pk9rXmap.IsXmapRunning)
         {
             GameCanvas.bug2 = 0;
@@ -539,19 +534,12 @@ public class GameCanvas : IActionListener
             return;
         }
         int step2 = System.Math.Max(6, 6 * (int)Time.timeScale);
-        if (GameCanvas.gameTick % step2 == 0)
-        {
-            GameCanvas.bug2++;
-        }
+        if (GameCanvas.gameTick % step2 == 0) GameCanvas.bug2++;
     }
-    // GameCanvas
-    // Token: 0x06000A94 RID: 2708 RVA: 0x00097B40 File Offset: 0x00095D40
     public static void CheckBug()
     {
-        if (GameCanvas.currentScreen != GameScr.instance)
-        {
-            return;
-        }
+        if (GameCanvas.currentScreen != GameScr.instance) return;
+        if (AutoGame.isAuto) { GameCanvas.isBugPro = 0; return; }
         if ((TileMap.mapID == 21 || TileMap.mapID == 22 || TileMap.mapID == 23) && GameCanvas.isBugPro > 30)
         {
             Main.exit();
@@ -560,7 +548,7 @@ public class GameCanvas : IActionListener
         int step3 = System.Math.Max(6, 6 * (int)Time.timeScale);
         if (GameCanvas.gameTick % step3 == 0)
         {
-            if (global::Char.isLoadingMap || global::Char.ischangingMap || global::Char.myCharz().isInEnterOfflinePoint() != null || global::Char.myCharz().isInEnterOnlinePoint() != null || global::Char.myCharz().isInWaypoint())
+            if (global::Char.isLoadingMap || global::Char.ischangingMap || (global::Char.myCharz() != null && (global::Char.myCharz().isInEnterOfflinePoint() != null || global::Char.myCharz().isInEnterOnlinePoint() != null || global::Char.myCharz().isInWaypoint())))
             {
                 GameCanvas.isBugPro++;
                 return;
@@ -734,14 +722,13 @@ public class GameCanvas : IActionListener
 			debug("Zzz", 0);
 			if (Controller.isConnectOK)
 			{
+				Controller.isConnectOK = false;
 				if (Controller.isMain)
 				{
-					GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect];
-					GameMidlet.PORT = ServerListScreen.port[ServerListScreen.ipSelect];
+					if (ServerListScreen.address != null && ServerListScreen.ipSelect >= 0 && ServerListScreen.ipSelect < ServerListScreen.address.Length) { GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect]; GameMidlet.PORT = ServerListScreen.port[ServerListScreen.ipSelect]; }
 					Cout.println("Connect ok");
 					ServerListScreen.testConnect = 2;
-					Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
-					Rms.saveIP(GameMidlet.IP + ":" + GameMidlet.PORT);
+					if (string.IsNullOrEmpty(LoadData.Account.username)) { Rms.saveRMSInt("svselect", ServerListScreen.ipSelect); Rms.saveIP(GameMidlet.IP + ":" + GameMidlet.PORT); }
                     AutoGame.isAuto = true;
                     Service.gI().setClientType();
 					Service.gI().androidPack();
@@ -752,10 +739,10 @@ public class GameCanvas : IActionListener
 					Service.gI().setClientType2();
 					Service.gI().androidPack2();
 				}
-				Controller.isConnectOK = false;
 			}
 			if (Controller.isDisconnected)
 			{
+				Controller.isDisconnected = false;
 				Debug.Log("disconnect");
 				if (!Controller.isMain)
 				{
@@ -772,10 +759,10 @@ public class GameCanvas : IActionListener
 				{
 					onDisconnected();
 				}
-				Controller.isDisconnected = false;
 			}
 			if (Controller.isConnectionFail)
 			{
+				Controller.isConnectionFail = false;
 				Debug.Log("connect fail");
 				if (!Controller.isMain)
 				{
@@ -792,7 +779,6 @@ public class GameCanvas : IActionListener
 				{
 					onConnectionFail();
 				}
-				Controller.isConnectionFail = false;
 			}
 			if (Main.isResume)
 			{
@@ -810,49 +796,35 @@ public class GameCanvas : IActionListener
 
 	public void onDisconnected()
 	{
-		if (Controller.isConnectionFail)
-		{
-			Controller.isConnectionFail = false;
-		}
+		if (Controller.isConnectionFail) Controller.isConnectionFail = false;
 		isResume = true;
+		Controller.isLoadingData = false;
+		ServerListScreen.isGetData = false;
 		Session_ME.gI().clearSendingMessage();
 		Session_ME2.gI().clearSendingMessage();
-		if (Controller.isLoadingData)
-		{
-			instance.resetToLoginScrz();
-			startOK(mResources.pls_restart_game_error, 8885, null);
-			Controller.isDisconnected = false;
-			return;
-		}
 		Char.isLoadingMap = false;
-		if (Controller.isMain)
-		{
-			ServerListScreen.testConnect = 0;
-		}
+		if (Controller.isMain) ServerListScreen.testConnect = 0;
 		GameEvents.OnDisconnected();
 		instance.resetToLoginScrz();
 		if (Main.typeClient == 6)
 		{
-			if (currentScreen != serverScreen && currentScreen != loginScr)
-			{
-				startOKDlg(mResources.maychutathoacmatsong);
-			}
+			if (currentScreen != serverScreen && currentScreen != loginScr) startOKDlg(mResources.maychutathoacmatsong);
 		}
-		else
-		{
-			startOKDlg(mResources.maychutathoacmatsong);
-		}
+		else startOKDlg(mResources.maychutathoacmatsong);
 		mSystem.endKey();
 	}
 
 	public void onConnectionFail()
 	{
-		if (currentScreen.Equals(SplashScr.instance))
+		Controller.isLoadingData = false;
+		ServerListScreen.isGetData = false;
+		if (currentScreen != null && currentScreen.Equals(SplashScr.instance))
 		{
-			if (ServerListScreen.hasConnected != null)
+			GameEvents.OnDisconnected();
+			if (ServerListScreen.hasConnected != null && ServerListScreen.address != null)
 			{
 				ServerListScreen.getServerList(ServerListScreen.linkDefault);
-				if (!ServerListScreen.hasConnected[0])
+				if (ServerListScreen.hasConnected.Length > 0 && ServerListScreen.address.Length > 0 && !ServerListScreen.hasConnected[0])
 				{
 					ServerListScreen.hasConnected[0] = true;
 					ServerListScreen.ipSelect = 0;
@@ -860,7 +832,7 @@ public class GameCanvas : IActionListener
 					Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
 					connect();
 				}
-				else if (!ServerListScreen.hasConnected[2])
+				else if (ServerListScreen.hasConnected.Length > 2 && ServerListScreen.address.Length > 2 && !ServerListScreen.hasConnected[2])
 				{
 					ServerListScreen.hasConnected[2] = true;
 					ServerListScreen.ipSelect = 2;
@@ -868,51 +840,28 @@ public class GameCanvas : IActionListener
 					Rms.saveRMSInt("svselect", ServerListScreen.ipSelect);
 					connect();
 				}
-				else
-				{
-					startOK(mResources.pls_restart_game_error, 8885, null);
-				}
+				else startOK(mResources.pls_restart_game_error, 8885, null);
 			}
-			else
+			else if (!string.IsNullOrEmpty(LoadData.Account.username))
 			{
-				startOK(mResources.pls_restart_game_error, 8885, null);
+				instance.resetToLoginScrz();
 			}
+			else startOK(mResources.pls_restart_game_error, 8885, null);
 			return;
 		}
 		Session_ME.gI().clearSendingMessage();
 		Session_ME2.gI().clearSendingMessage();
 		ServerListScreen.isWait = false;
-		if (Controller.isLoadingData)
-		{
-			startOK(mResources.pls_restart_game_error, 8885, null);
-			Controller.isConnectionFail = false;
-			return;
-		}
 		isResume = true;
 		LoginScr.isContinueToLogin = false;
 		GameEvents.OnDisconnected();
-		if (loginScr != null)
-		{
-			instance.resetToLoginScrz();
-		}
-		else
-		{
-			loginScr = new LoginScr();
-		}
-		LoginScr.serverName = ServerListScreen.nameServer[ServerListScreen.ipSelect];
-		if (currentScreen != serverScreen)
-		{
-			startOK(mResources.lost_connection + LoginScr.serverName, 888395, null);
-		}
-		else
-		{
-			endDlg();
-		}
+		if (loginScr != null) instance.resetToLoginScrz();
+		else loginScr = new LoginScr();
+		if (ServerListScreen.nameServer != null && ServerListScreen.ipSelect >= 0 && ServerListScreen.ipSelect < ServerListScreen.nameServer.Length) LoginScr.serverName = ServerListScreen.nameServer[ServerListScreen.ipSelect];
+		if (currentScreen != serverScreen) startOK(mResources.lost_connection + LoginScr.serverName, 888395, null);
+		else endDlg();
 		Char.isLoadingMap = false;
-		if (Controller.isMain)
-		{
-			ServerListScreen.testConnect = 0;
-		}
+		if (Controller.isMain) ServerListScreen.testConnect = 0;
 		mSystem.endKey();
 	}
 
@@ -2467,7 +2416,7 @@ public class GameCanvas : IActionListener
 	public static void startOKDlg(string info)
 	{
 		GameEvents.OnDialogMessage(info);
-		if(info.Contains("Không thể"))
+		if (info != null && info.Contains("Không thể"))
 		{
 			return;
 		}
@@ -2507,11 +2456,11 @@ public class GameCanvas : IActionListener
 
 	public static void startOK(string info, int actionID, object p)
 	{
+		GameEvents.OnDialogMessage(info);
 		if (info != null && info.Contains(mResources.pls_restart_game_error))
 		{
-			Main.exit();
+			if (string.IsNullOrEmpty(LoadData.Account.username)) Main.exit(); else { GameEvents.OnDisconnected(); instance.resetToLoginScrz(); return; }
 		}
-		GameEvents.OnDialogMessage(info);
 		closeKeyBoard();
 		msgdlg.setInfo(info, null, new Command(mResources.OK, instance, actionID, p), null);
 		msgdlg.show();
@@ -2887,7 +2836,7 @@ public class GameCanvas : IActionListener
 			loginScr.switchToMe();
 			break;
 		case 8885:
-			GameMidlet.instance.exit();
+			if (string.IsNullOrEmpty(LoadData.Account.username)) GameMidlet.instance.exit(); else { endDlg(); GameEvents.OnDisconnected(); resetToLoginScrz(); }
 			break;
 		case 8886:
 		{

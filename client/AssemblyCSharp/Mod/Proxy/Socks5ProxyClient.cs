@@ -288,11 +288,25 @@ namespace ProxyLib.Proxy
 
                     //  create new tcp client object to the proxy server
                     _tcpClient = new TcpClient();
-                    _tcpClient.SendTimeout = _sendTimeout;
-                    _tcpClient.ReceiveTimeout = _receiveTimeout;
+                    _tcpClient.SendTimeout = _sendTimeout > 0 ? _sendTimeout : 15000;
+                    _tcpClient.ReceiveTimeout = _receiveTimeout > 0 ? _receiveTimeout : 15000;
 
-                    // attempt to open the connection
-                    _tcpClient.Connect(_proxyHost, _proxyPort);
+                    // attempt to open the connection with bounded 15s timeout
+                    IAsyncResult ar = _tcpClient.BeginConnect(_proxyHost, _proxyPort, null, null);
+                    try
+                    {
+                        if (!ar.AsyncWaitHandle.WaitOne(15000, false))
+                        {
+                            try { _tcpClient.Close(); } catch { }
+                            _tcpClient = null;
+                            throw new SocketException(10060);
+                        }
+                        _tcpClient.EndConnect(ar);
+                    }
+                    finally
+                    {
+                        try { ar.AsyncWaitHandle.Close(); } catch { }
+                    }
                 }
                 else
                 {
@@ -316,7 +330,14 @@ namespace ProxyLib.Proxy
             }
             catch (Exception ex)
             {
-                throw new ProxyException(String.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", Utils.GetHost(_tcpClient), Utils.GetPort(_tcpClient)), ex);
+                string errHost = _proxyHost ?? Utils.GetHost(_tcpClient);
+                string errPort = _proxyPort > 0 ? _proxyPort.ToString(CultureInfo.InvariantCulture) : Utils.GetPort(_tcpClient);
+                if (_tcpClient != null && _tcpClient != _tcpClientCached)
+                {
+                    try { _tcpClient.Close(); } catch { }
+                    _tcpClient = null;
+                }
+                throw new ProxyException(String.Format(CultureInfo.InvariantCulture, "Connection to proxy host {0} on port {1} failed.", errHost, errPort), ex);
             }
         }
 
@@ -528,28 +549,6 @@ namespace ProxyLib.Proxy
             byte[] destAddr = GetDestAddressBytes(addressType, destinationHost);
             byte[] destPort = GetDestPortBytes(destinationPort);
 
-            //  The connection request is made up of 6 bytes plus the
-            //  length of the variable address byte array
-            //
-            //  +----+-----+-------+------+----------+----------+
-            //  |VER | CMD |  RSV  | ATYP | DST.ADDR | DST.PORT |
-            //  +----+-----+-------+------+----------+----------+
-            //  | 1  |  1  | X'00' |  1   | Variable |    2     |
-            //  +----+-----+-------+------+----------+----------+
-            //
-            // * VER protocol version: X'05'
-            // * CMD
-            //   * CONNECT X'01'
-            //   * BIND X'02'
-            //   * UDP ASSOCIATE X'03'
-            // * RSV RESERVED
-            // * ATYP address itemType of following address
-            //   * IP V4 address: X'01'
-            //   * DOMAINNAME: X'03'
-            //   * IP V6 address: X'04'
-            // * DST.ADDR desired destination address
-            // * DST.PORT desired destination port in network octet order            
-
             byte[] request = new byte[4 + destAddr.Length + 2];
             request[0] = SOCKS5_VERSION_NUMBER;
             request[1] = command;
@@ -560,28 +559,6 @@ namespace ProxyLib.Proxy
             
             // send connect request.
             stream.Write(request, 0, request.Length);
-        
-            //  PROXY SERVER RESPONSE
-            //  +----+-----+-------+------+----------+----------+
-            //  |VER | REP |  RSV  | ATYP | BND.ADDR | BND.PORT |
-            //  +----+-----+-------+------+----------+----------+
-            //  | 1  |  1  | X'00' |  1   | Variable |    2     |
-            //  +----+-----+-------+------+----------+----------+
-            //
-            // * VER protocol version: X'05'
-            // * REP Reply field:
-            //   * X'00' succeeded
-            //   * X'01' general SOCKS server failure
-            //   * X'02' connection not allowed by ruleset
-            //   * X'03' Network unreachable
-            //   * X'04' Host unreachable
-            //   * X'05' Connection refused
-            //   * X'06' TTL expired
-            //   * X'07' Command not supported
-            //   * X'08' Address itemType not supported
-            //   * X'09' to X'FF' unassigned
-            // RSV RESERVED
-            // ATYP address itemType of following address
 
             // Đọc chính xác theo độ dài khung RFC 1928 (không đọc lố sang gói cmd -27 của game, không đọc thiếu khi mạng tách gói!)
             byte[] hdr = new byte[4];

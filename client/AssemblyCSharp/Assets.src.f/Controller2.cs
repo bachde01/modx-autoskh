@@ -102,23 +102,22 @@ namespace Assets.src.f
 							break;
 						}
 						Char char2 = GameScr.findCharInMap(num15);
-						char2.petFollow = new PetFollow();
-						char2.petFollow.smallID = smallID;
-						if (b15 > 0)
+						if (char2 != null)
 						{
-							char2.petFollow.SetImg(b15, array2, wimg, himg);
+							char2.petFollow = new PetFollow();
+							char2.petFollow.smallID = smallID;
+							if (b15 > 0) char2.petFollow.SetImg(b15, array2, wimg, himg);
 						}
 					}
 					else if (num15 == Char.myCharz().charID)
 					{
-						Char.myCharz().petFollow.remove();
+						Char.myCharz().petFollow?.remove();
 						Char.myCharz().petFollow = null;
 					}
 					else
 					{
 						Char char3 = GameScr.findCharInMap(num15);
-						char3.petFollow.remove();
-						char3.petFollow = null;
+						if (char3 != null) { char3.petFollow?.remove(); char3.petFollow = null; }
 					}
 					break;
 				}
@@ -177,8 +176,8 @@ namespace Assets.src.f
 					{
 						int charId3 = msg.reader().readInt();
 						int id4 = msg.reader().readInt();
-						Mabu mabu2 = (Mabu)GameScr.findCharInMap(charId3);
-						mabu2.eat(id4);
+						Mabu mabu2 = GameScr.findCharInMap(charId3) as Mabu;
+						mabu2?.eat(id4);
 					}
 					if (b19 == 3)
 					{
@@ -189,7 +188,7 @@ namespace Assets.src.f
 				case 51:
 				{
 					int charId2 = msg.reader().readInt();
-					Mabu mabu = (Mabu)GameScr.findCharInMap(charId2);
+					Mabu mabu = GameScr.findCharInMap(charId2) as Mabu;
 					sbyte id3 = msg.reader().readByte();
 					short x2 = msg.reader().readShort();
 					short y2 = msg.reader().readShort();
@@ -211,7 +210,7 @@ namespace Assets.src.f
 						}
 						array5[num19] = msg.reader().readInt();
 					}
-					mabu.setSkill(id3, x2, y2, array4, array5);
+					mabu?.setSkill(id3, x2, y2, array4, array5);
 					break;
 				}
 				case -127:
@@ -239,6 +238,7 @@ namespace Assets.src.f
 					short id5 = msg.reader().readShort();
 					Npc npc = GameScr.findNPCInMap(id5);
 					sbyte b27 = msg.reader().readByte();
+					if (npc == null) break;
 					npc.duahau = new int[b27];
 					Res.outz("N DUA HAU= " + b27);
 					for (int num37 = 0; num37 < b27; num37++)
@@ -414,19 +414,10 @@ namespace Assets.src.f
 					sbyte b5 = msg.reader().readByte();
 					sbyte b6 = msg.reader().readByte();
 					Item item = null;
-					if (b5 == 0)
-					{
-						item = Char.myCharz().arrItemBody[b6];
-					}
-					if (b5 == 1)
-					{
-						item = Char.myCharz().arrItemBag[b6];
-					}
+					if (b5 == 0 && Char.myCharz().arrItemBody != null && b6 >= 0 && b6 < Char.myCharz().arrItemBody.Length) item = Char.myCharz().arrItemBody[b6];
+					if (b5 == 1 && Char.myCharz().arrItemBag != null && b6 >= 0 && b6 < Char.myCharz().arrItemBag.Length) item = Char.myCharz().arrItemBag[b6];
 					short num4 = msg.reader().readShort();
-					if (num4 == -1)
-					{
-						break;
-					}
+					if (num4 == -1 || item == null) break;
 					item.template = ItemTemplates.get(num4);
 					item.quantity = msg.reader().readInt();
 					item.info = msg.reader().readUTF();
@@ -594,12 +585,12 @@ namespace Assets.src.f
 								if (num27 == Char.myCharz().charID)
 								{
 									Char.myCharz().holdEffID = num26;
-									GameScr.findCharInMap(num28).setHoldChar(Char.myCharz());
+									GameScr.findCharInMap(num28)?.setHoldChar(Char.myCharz());
 								}
 								else if (GameScr.findCharInMap(num27) != null && num28 != Char.myCharz().charID)
 								{
 									GameScr.findCharInMap(num27).holdEffID = num26;
-									GameScr.findCharInMap(num28).setHoldChar(GameScr.findCharInMap(num27));
+									GameScr.findCharInMap(num28)?.setHoldChar(GameScr.findCharInMap(num27));
 								}
 								else if (GameScr.findCharInMap(num27) != null && num28 == Char.myCharz().charID)
 								{
@@ -725,7 +716,9 @@ namespace Assets.src.f
 					}
 					int num29 = msg.reader().readUnsignedByte();
 					sbyte mobIndex = msg.reader().readByte();
+					Mob targetMob = GameScr.findMobInMap(mobIndex);
 					Res.outz("modbHoldID= " + mobIndex + " skillID= " + num29 + "eff ID= " + b23);
+					if (targetMob == null) break;
 					if (num29 == 32)
 					{
 						if (b23 == 1)
@@ -733,40 +726,40 @@ namespace Assets.src.f
 							int num30 = msg.reader().readInt();
 							if (num30 == Char.myCharz().charID)
 							{
-								GameScr.findMobInMap(mobIndex).holdEffID = num29;
-								Char.myCharz().setHoldMob(GameScr.findMobInMap(mobIndex));
+								targetMob.holdEffID = num29;
+								Char.myCharz().setHoldMob(targetMob);
 							}
 							else if (GameScr.findCharInMap(num30) != null)
 							{
-								GameScr.findMobInMap(mobIndex).holdEffID = num29;
-								GameScr.findCharInMap(num30).setHoldMob(GameScr.findMobInMap(mobIndex));
+								targetMob.holdEffID = num29;
+								GameScr.findCharInMap(num30).setHoldMob(targetMob);
 							}
 						}
 						else
 						{
-							GameScr.findMobInMap(mobIndex).removeHoldEff();
+							targetMob.removeHoldEff();
 						}
 					}
 					if (num29 == 40)
 					{
 						if (b23 == 1)
 						{
-							GameScr.findMobInMap(mobIndex).blindEff = true;
+							targetMob.blindEff = true;
 						}
 						else
 						{
-							GameScr.findMobInMap(mobIndex).removeBlindEff();
+							targetMob.removeBlindEff();
 						}
 					}
 					if (num29 == 41)
 					{
 						if (b23 == 1)
 						{
-							GameScr.findMobInMap(mobIndex).sleepEff = true;
+							targetMob.sleepEff = true;
 						}
 						else
 						{
-							GameScr.findMobInMap(mobIndex).removeSleepEff();
+							targetMob.removeSleepEff();
 						}
 					}
 					break;

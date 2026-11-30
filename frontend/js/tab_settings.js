@@ -177,63 +177,106 @@ window.MX.SettingsTab = (function () {
       renumberShifts();
     };
 
-    document.getElementById('btn-open-data').onclick = () => window.MX.api.OpenDataFolder();
-
-    document.getElementById('btn-save-settings').onclick = async () => {
+    document.getElementById('btn-open-data').onclick = async () => {
       try {
-        const schedWindows = Array.from(document.querySelectorAll('#sched-list .sched-row')).map((row) => ({
-          start: (row.querySelector('.sched-start')?.value || '').trim(),
-          end: (row.querySelector('.sched-end')?.value || '').trim(),
-        })).filter((w) => w.start && w.end);
+        await window.MX.api.OpenDataFolder();
+      } catch (err) {
+        window.MX.toast(String(err), 'err');
+      }
+    };
 
-        const maxRamRaw = parseInt(document.getElementById('s-maxram').value, 10);
-        const maxPrxRaw = parseInt(document.getElementById('s-maxprx').value, 10);
-        const newSockPort = parseInt(document.getElementById('s-port').value, 10) || 20268;
-        const newUiPort = parseInt(document.getElementById('s-uiport').value, 10) || 20269;
-        const portChanged = (cfg.socket_port && newSockPort !== cfg.socket_port) || (cfg.ui_port && newUiPort !== cfg.ui_port);
-        await window.MX.api.SaveSettings({
-          max_tabs: parseInt(document.getElementById('s-maxtabs').value, 10) || 5,
-          window_width: parseInt(document.getElementById('s-w').value, 10) || 380,
-          window_height: parseInt(document.getElementById('s-h').value, 10) || 240,
-          auto_arrange_grid: document.getElementById('s-grid').checked,
-          login_delay_min_ms: parseInt(document.getElementById('s-dmin').value, 10) || 2000,
-          login_delay_max_ms: parseInt(document.getElementById('s-dmax').value, 10) || 4000,
-          max_acc_per_proxy: Number.isNaN(maxPrxRaw) ? 2 : Math.max(0, maxPrxRaw),
-          auto_rotate_proxy: document.getElementById('s-rotprx').checked,
-          startup_timeout_sec: parseInt(document.getElementById('s-stimeout').value, 10) || 45,
-          max_restarts_10min: parseInt(document.getElementById('s-cbreak').value, 10) || 5,
-          max_tab_ram_mb: Number.isNaN(maxRamRaw) ? 380 : Math.max(0, maxRamRaw),
-          socket_port: newSockPort,
-          ui_port: newUiPort,
-          game_exe_path: document.getElementById('s-exe').value.trim(),
-          schedule_enabled: document.getElementById('s-sched-on').checked,
-          schedule_windows: schedWindows,
-          maintenance_enabled: document.getElementById('s-maint-on').checked,
-          maintenance_start: document.getElementById('s-maint-s').value.trim(),
-          maintenance_end: document.getElementById('s-maint-e').value.trim(),
-          telegram_enabled: document.getElementById('s-tg-on').checked,
-          telegram_bot_token: document.getElementById('s-tg-token').value.trim(),
-          telegram_chat_id: document.getElementById('s-tg-chat').value.trim(),
-          notify_on_skh: document.getElementById('s-tg-skh').checked,
-          notify_on_full_set: document.getElementById('s-tg-set').checked,
-          notify_on_box_full: document.getElementById('s-tg-box').checked,
-          notify_on_low_gem: document.getElementById('s-tg-gem').checked,
-          notify_on_proxy_die: true,
-          privacy_mode: Boolean(window.MX.privacy.isOn()),
-        });
+    async function saveSettingsInternal(silent) {
+      const schedOn = document.getElementById('s-sched-on').checked;
+      const schedWindows = Array.from(document.querySelectorAll('#sched-list .sched-row')).map((row) => ({
+        start: (row.querySelector('.sched-start')?.value || '').trim(),
+        end: (row.querySelector('.sched-end')?.value || '').trim(),
+      })).filter((w) => w.start && w.end);
+
+      if (schedOn && schedWindows.length === 0) {
+        window.MX.toast('Vui lòng thêm ít nhất 1 ca chạy hợp lệ khi bật Lịch khung giờ!', 'err');
+        return false;
+      }
+
+      const maintOn = document.getElementById('s-maint-on').checked;
+      const maintStart = document.getElementById('s-maint-s').value.trim();
+      const maintEnd = document.getElementById('s-maint-e').value.trim();
+      const hhmmRe = /^([01]?\d|2[0-3]):[0-5]\d$/;
+      if (maintOn && (!hhmmRe.test(maintStart) || !hhmmRe.test(maintEnd))) {
+        window.MX.toast('Giờ bảo trì cố định phải đúng định dạng HH:MM (vd 02:55 → 04:05)!', 'err');
+        return false;
+      }
+
+      const maxRamRaw = parseInt(document.getElementById('s-maxram').value, 10);
+      const maxPrxRaw = parseInt(document.getElementById('s-maxprx').value, 10);
+      const newSockPort = parseInt(document.getElementById('s-port').value, 10) || 20268;
+      const newUiPort = parseInt(document.getElementById('s-uiport').value, 10) || 20269;
+      if (newSockPort < 1024 || newSockPort > 65535 || newUiPort < 1024 || newUiPort > 65535) {
+        window.MX.toast('Cổng Socket và Web UI phải nằm trong khoảng 1024 – 65535!', 'err');
+        return false;
+      }
+      if (newSockPort === newUiPort) {
+        window.MX.toast('Cổng Socket nội bộ và Cổng Web UI không được trùng nhau!', 'err');
+        return false;
+      }
+
+      const dMin = Math.max(500, parseInt(document.getElementById('s-dmin').value, 10) || 2000);
+      const dMax = Math.max(dMin, parseInt(document.getElementById('s-dmax').value, 10) || 4000);
+      const portChanged = (cfg.socket_port && newSockPort !== cfg.socket_port) || (cfg.ui_port && newUiPort !== cfg.ui_port);
+
+      await window.MX.api.SaveSettings({
+        max_tabs: Math.min(100, Math.max(1, parseInt(document.getElementById('s-maxtabs').value, 10) || 5)),
+        window_width: Math.min(1920, Math.max(180, parseInt(document.getElementById('s-w').value, 10) || 380)),
+        window_height: Math.min(1080, Math.max(140, parseInt(document.getElementById('s-h').value, 10) || 240)),
+        auto_arrange_grid: document.getElementById('s-grid').checked,
+        login_delay_min_ms: dMin,
+        login_delay_max_ms: dMax,
+        max_acc_per_proxy: Number.isNaN(maxPrxRaw) ? 2 : Math.max(0, maxPrxRaw),
+        auto_rotate_proxy: document.getElementById('s-rotprx').checked,
+        startup_timeout_sec: Math.max(20, parseInt(document.getElementById('s-stimeout').value, 10) || 45),
+        max_restarts_10min: Math.max(2, parseInt(document.getElementById('s-cbreak').value, 10) || 5),
+        max_tab_ram_mb: Number.isNaN(maxRamRaw) ? 380 : Math.max(0, maxRamRaw),
+        socket_port: newSockPort,
+        ui_port: newUiPort,
+        game_exe_path: document.getElementById('s-exe').value.trim() || 'game\\Dragonboy_vn_v231.exe',
+        schedule_enabled: schedOn,
+        schedule_windows: schedWindows,
+        maintenance_enabled: maintOn,
+        maintenance_start: maintStart || '02:55',
+        maintenance_end: maintEnd || '04:05',
+        telegram_enabled: document.getElementById('s-tg-on').checked,
+        telegram_bot_token: document.getElementById('s-tg-token').value.trim(),
+        telegram_chat_id: document.getElementById('s-tg-chat').value.trim(),
+        notify_on_skh: document.getElementById('s-tg-skh').checked,
+        notify_on_full_set: document.getElementById('s-tg-set').checked,
+        notify_on_box_full: document.getElementById('s-tg-box').checked,
+        notify_on_low_gem: document.getElementById('s-tg-gem').checked,
+        notify_on_proxy_die: true,
+        privacy_mode: Boolean(window.MX.privacy.isOn()),
+      });
+      if (!silent) {
         window.MX.toast(
           portChanged
             ? 'Đã lưu cài đặt! (Khởi động lại QLTK nếu bạn vừa đổi cổng Socket / Web UI)'
             : 'Đã lưu cài đặt hệ thống!',
           'ok'
         );
-        await window.MX.refreshBootstrap();
-      } catch (err) { window.MX.toast(String(err), 'err'); }
+      }
+      await window.MX.refreshBootstrap();
+      return true;
+    }
+
+    document.getElementById('btn-save-settings').onclick = async () => {
+      try {
+        await saveSettingsInternal(false);
+      } catch (err) {
+        window.MX.toast(String(err), 'err');
+      }
     };
 
     document.getElementById('btn-test-tg').onclick = async () => {
       try {
-        await document.getElementById('btn-save-settings').onclick();
+        const ok = await saveSettingsInternal(true);
+        if (!ok) return;
         await window.MX.api.TestTelegram();
         window.MX.toast('Đã bắn tin test về Telegram thành công!', 'ok');
       } catch (err) { window.MX.toast('Lỗi Telegram: ' + String(err), 'err'); }
@@ -241,13 +284,16 @@ window.MX.SettingsTab = (function () {
 
     document.getElementById('btn-sv-add').onclick = () => {
       const tb = document.getElementById('sv-tbody');
+      const existingIds = new Set(Array.from(tb.querySelectorAll('.sv-id')).map((el) => el.value.trim()));
+      let idx = tb.querySelectorAll('tr').length + 1;
+      while (existingIds.has(`sv_custom_${idx}`)) idx++;
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td><input type="text" class="sv-id" value="sv_custom" style="width:90px;" /></td>
-        <td><input type="text" class="sv-name" value="Server Mới" style="width:150px;" /></td>
+        <td><input type="text" class="sv-id" value="sv_custom_${idx}" style="width:90px;" /></td>
+        <td><input type="text" class="sv-name" value="Server Mới ${idx}" style="width:150px;" /></td>
         <td><input type="text" class="sv-host" value="dragon1.teamobi.com" style="width:230px;" /></td>
         <td><input type="number" class="sv-port" value="14445" style="width:90px;" /></td>
-        <td><button class="btn btn-xs btn-danger-ghost sv-del">✕</button></td>
+        <td><button type="button" class="btn btn-xs btn-danger-ghost sv-del">✕</button></td>
       `;
       tr.querySelector('.sv-del').onclick = () => tr.remove();
       tb.appendChild(tr);
@@ -258,12 +304,29 @@ window.MX.SettingsTab = (function () {
     });
 
     document.getElementById('btn-sv-save').onclick = async () => {
-      const list = Array.from(document.querySelectorAll('#sv-tbody tr')).map((tr) => ({
-        id: tr.querySelector('.sv-id').value.trim(),
-        name: tr.querySelector('.sv-name').value.trim(),
-        host: tr.querySelector('.sv-host').value.trim(),
-        port: parseInt(tr.querySelector('.sv-port').value, 10) || 14445,
-      })).filter((s) => s.host);
+      const seenIds = new Set();
+      const list = [];
+      for (const tr of Array.from(document.querySelectorAll('#sv-tbody tr'))) {
+        const id = tr.querySelector('.sv-id').value.trim();
+        const name = tr.querySelector('.sv-name').value.trim();
+        const host = tr.querySelector('.sv-host').value.trim();
+        const port = parseInt(tr.querySelector('.sv-port').value, 10) || 14445;
+        if (!host) continue;
+        if (!id || !name) {
+          window.MX.toast('ID và Tên Server không được để trống!', 'err');
+          return;
+        }
+        if (seenIds.has(id)) {
+          window.MX.toast(`Trùng ID Server "${id}" — mỗi Server cần 1 ID riêng!`, 'err');
+          return;
+        }
+        if (port < 1 || port > 65535) {
+          window.MX.toast(`Port của Server "${name}" không hợp lệ (1–65535)!`, 'err');
+          return;
+        }
+        seenIds.add(id);
+        list.push({ id, name, host, port });
+      }
       try {
         await window.MX.api.SaveServers(list);
         window.MX.toast(`Đã lưu ${list.length} server!`, 'ok');
@@ -272,9 +335,13 @@ window.MX.SettingsTab = (function () {
     };
 
     document.getElementById('btn-sv-reset').onclick = async () => {
-      await window.MX.api.ResetDefaultServers();
-      window.MX.toast('Đã khôi phục 16 Server NRO chính mặc định!', 'ok');
-      await window.MX.refreshBootstrap();
+      try {
+        await window.MX.api.ResetDefaultServers();
+        window.MX.toast('Đã khôi phục 16 Server NRO chính mặc định!', 'ok');
+        await window.MX.refreshBootstrap();
+      } catch (err) {
+        window.MX.toast(String(err), 'err');
+      }
     };
   }
 
