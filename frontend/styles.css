@@ -303,36 +303,34 @@ table.data-table {
 .data-table tbody tr:hover { background: var(--bg-hover); }
 .data-table tbody tr.selected { background: rgba(245, 158, 11, 0.11); }
 
-/* Tự co gọn & ghim dính cột Thao tác để không bao giờ bị khuất */
+/* Tự co gọn theo độ rộng bảng để không tràn cột & không che Trạng thái */
 .cell-trunc {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cell-user { max-width: 158px; }
-.cell-prof { max-width: 112px; }
-.cell-map { max-width: 104px; }
-.cell-buff { max-width: 152px; }
-.cell-proxy { max-width: 108px; }
-.cell-status { max-width: 96px; }
-.cell-tag { max-width: 66px; }
-.col-actions {
-  position: sticky;
-  right: 0;
-  z-index: 1;
-  background: var(--bg-card);
-  box-shadow: -4px 0 10px rgba(0, 0, 0, 0.35);
-  text-align: right;
+.cell-user { max-width: 132px; }
+.cell-user-row { display: flex; align-items: center; gap: 3px; max-width: 138px; }
+.cell-user-row > .cell-trunc { min-width: 0; flex: 0 1 auto; }
+.cell-user-row > .badge { flex-shrink: 0; }
+.cell-prof { max-width: 92px; }
+.cell-map { max-width: 88px; }
+.cell-buff { max-width: 120px; }
+.cell-bag { max-width: 88px; }
+.cell-proxy { max-width: 88px; }
+.cell-status { max-width: 116px; }
+.cell-tag { max-width: 52px; }
+.col-actions { text-align: right; }
+.act-btns {
+  display: grid;
+  grid-template-columns: repeat(2, 22px);
+  gap: 2px;
+  width: max-content;
+  margin-left: auto;
+  justify-items: stretch;
 }
-.data-table thead th.col-actions {
-  z-index: 3;
-  background: #131823;
-}
-.data-table tbody tr:hover td.col-actions { background: var(--bg-hover); }
-.data-table tbody tr.selected td.col-actions { background: #26221b; }
-.act-btns { display: inline-flex; gap: 3px; align-items: center; }
-.act-btns .btn-xs { padding: 3px 6px; font-size: 11px; }
+.act-btns .btn-xs { width: 22px; height: 20px; padding: 0; font-size: 10.5px; }
 
 /* Badges */
 .badge {
@@ -480,8 +478,9 @@ table.data-table {
 
 .acc-skh-box {
   display: grid;
-  grid-template-columns: repeat(2, minmax(84px, auto));
-  gap: 1px 5px;
+  grid-template-columns: repeat(2, max-content);
+  width: max-content;
+  gap: 1px 6px;
   cursor: pointer; padding: 2px 3px; border-radius: 5px;
 }
 .acc-skh-box:hover { background: rgba(245, 158, 11, 0.1); }
@@ -490,21 +489,48 @@ table.data-table {
   font-size: 10.2px; color: var(--text-dim); line-height: 1.2;
 }
 .acc-skh-row.has { color: #fde68a; font-weight: 700; }
-.acc-skh-row .skh-code { padding: 0 2px; font-size: 10px; }
+.acc-skh-row .skh-code { padding: 0 1px; font-size: 10px; letter-spacing: 0; }
+.acc-skh-row .skh-code .d-sep { margin: 0; }
+.acc-skh-box > .small-sub,
+.acc-skh-star { grid-column: 1 / -1; }
 
-@media (max-width: 1360px) {
+@media (max-width: 1380px) {
   .sidebar { width: 164px; padding: 10px 8px; }
-  .data-table thead th { padding: 6px 4px; font-size: 10.8px; }
-  .data-table tbody td { padding: 4px 4px; font-size: 11px; }
-  .cell-user { max-width: 136px; }
-  .cell-prof { max-width: 96px; }
-  .cell-map { max-width: 92px; }
-  .cell-buff { max-width: 134px; }
-  .cell-proxy { max-width: 94px; }
-  .cell-status { max-width: 82px; }
-  .acc-skh-box { grid-template-columns: repeat(2, minmax(76px, auto)); gap: 1px 4px; }
+  .data-table thead th { padding: 6px 3px; font-size: 10.8px; }
+  .data-table tbody td { padding: 4px 3px; font-size: 11px; }
+  .cell-user { max-width: 116px; }
+  .cell-user-row { max-width: 120px; }
+  .cell-prof { max-width: 82px; }
+  .cell-map { max-width: 80px; }
+  .cell-buff { max-width: 108px; }
+  .cell-bag { max-width: 82px; }
+  .cell-proxy { max-width: 78px; }
+  .cell-status { max-width: 116px; }
+  .cell-tag { max-width: 48px; }
+  .acc-skh-box { grid-template-columns: repeat(2, max-content); width: max-content; gap: 1px 5px; }
   .acc-skh-row { font-size: 9.6px; }
   .acc-skh-row .skh-code { font-size: 9.5px; }
+}
+
+@media (max-width: 1280px) {
+  .data-table thead th { padding: 5px 2px; font-size: 10.1px; }
+  .data-table tbody td { padding: 3px 2px; font-size: 10.2px; }
+  .small-sub { font-size: 9.8px; }
+  .badge { padding: 1px 5px; font-size: 9.8px; }
+  .cell-user { max-width: 100px; }
+  .cell-user-row { max-width: 104px; }
+  .cell-prof { max-width: 66px; }
+  .cell-map { max-width: 70px; }
+  .cell-buff { max-width: 92px; }
+  .cell-bag { max-width: 70px; }
+  .cell-proxy { max-width: 66px; }
+  .cell-status { max-width: 105px; }
+  .cell-tag { max-width: 43px; }
+  .acc-skh-box { gap: 1px 3px; padding: 1px 2px; }
+  .acc-skh-row { font-size: 8.8px; gap: 2px; }
+  .acc-skh-row .skh-code { font-size: 8.7px; }
+  .act-btns { grid-template-columns: repeat(2, 21px); gap: 2px; }
+  .act-btns .btn-xs { width: 21px; height: 19px; font-size: 10px; }
 }
 .acc-skh-empty {
   font-family: Consolas, monospace; font-size: 11.5px; color: var(--text-muted);

@@ -131,15 +131,53 @@ namespace AssemblyCSharp.Mod
         {
             var c = global::Char.myCharz();
             if (c == null) return;
+            int ty = y > 0 ? y : 24;
             c.currentMovePoint = null;
             if (c.vMovePoints != null) c.vMovePoints.removeAllElements();
             c.cvx = 0;
             c.cvy = 0;
+            c.delayFall = 0;
+            if (c.statusMe != 14 && c.statusMe != 5 && c.statusMe != 16)
+            {
+                c.statusMe = 1;
+            }
+            if (c.cx == x && c.cy == ty && c.cxSend == x && c.cySend == ty)
+            {
+                return;
+            }
+            // Logic chuẩn Mod PC (AutoMapEngine.teleportTo): khi NoTDLT nhảy >= 50px gửi 3 gói (x,y)->(x,y+1)->(x,y) tránh server kéo ngược
+            bool needTriple = !IsTDLTActive() && (Res.abs(c.cx - x) >= 50 || Res.abs(c.cy - ty) >= 50);
+            if (needTriple)
+            {
+                c.cx = x;
+                c.cy = ty;
+                c.cxSend = -1;
+                c.cySend = -1;
+                Service.gI().charMove();
+                c.cx = x;
+                c.cy = ty + 1;
+                Service.gI().charMove();
+            }
             c.cx = x;
-            c.cy = y;
-            c.cxSend = -1;
-            c.cySend = -1;
+            c.cy = ty;
             Service.gI().charMove();
+        }
+
+        // Chuẩn Mod PC (AutoMapEngine.findLandingY): dò mặt đất T_TOP theo bước 24px từ startY xuống dưới
+        public static int FindLandingY(int x, int startY)
+        {
+            int num = startY;
+            while (num % 24 != 0) num--;
+            if (num < 24) num = 24;
+            for (int i = 0; i <= 29; i++)
+            {
+                if (TileMap.tileTypeAt(x, num, 2))
+                {
+                    return num;
+                }
+                num += 24;
+            }
+            return num;
         }
 
         public static int GetYGround(int x, int fallbackY)

@@ -1757,7 +1757,7 @@ public class Service
 		try
 		{
 			message = new Message((sbyte)(-87));
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}
@@ -1784,7 +1784,7 @@ public class Service
 		try
 		{
 			message = messageNotMap(6);
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}
@@ -1811,7 +1811,7 @@ public class Service
 		try
 		{
 			message = messageNotMap(7);
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}
@@ -1838,7 +1838,7 @@ public class Service
 		try
 		{
 			message = messageNotMap(8);
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}
@@ -2298,7 +2298,7 @@ public class Service
 			Res.outz("REQUEST ICON " + id);
 			message = new Message((sbyte)(-67));
 			message.writer().writeInt(id);
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}
@@ -2463,7 +2463,7 @@ public class Service
 		{
 			message = new Message((sbyte)(-32));
 			message.writer().writeShort(id);
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}
@@ -2689,7 +2689,7 @@ public class Service
 					message.writer().writeShort(short.Parse((string)vResourceIndex.elementAt(i)));
 				}
 			}
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}
@@ -2949,7 +2949,7 @@ public class Service
 					message.writer().writeUTF(((ImageSource)vID.elementAt(i)).id);
 				}
 			}
-			if (Session_ME2.gI().isConnected() && !Session_ME2.connecting)
+			if (Session_ME2.gI().IsReadyForSub())
 			{
 				session = Session_ME2.gI();
 			}

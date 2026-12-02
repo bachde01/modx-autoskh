@@ -87,7 +87,7 @@ public class Main : MonoBehaviour
 
 	private void Start()
 	{
-		Time.timeScale = 2f;
+		Time.timeScale = 1f;
 		if (started)
 		{
 			return;

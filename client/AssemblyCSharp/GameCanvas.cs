@@ -720,10 +720,12 @@ public class GameCanvas : IActionListener
 				doResetToLoginScr(serverScreen);
 			}
 			debug("Zzz", 0);
-			if (Controller.isConnectOK)
+			if (Controller.isConnectOK || Controller.isConnectOKMain || Controller.isConnectOKSub)
 			{
-				Controller.isConnectOK = false;
-				if (Controller.isMain)
+				bool okMain = Controller.isConnectOKMain || (Controller.isConnectOK && !Controller.isConnectOKSub && Controller.isMain);
+				bool okSub = Controller.isConnectOKSub || (Controller.isConnectOK && !Controller.isConnectOKMain && !Controller.isMain);
+				Controller.isConnectOK = false; Controller.isConnectOKMain = false; Controller.isConnectOKSub = false;
+				if (okMain)
 				{
 					if (ServerListScreen.address != null && ServerListScreen.ipSelect >= 0 && ServerListScreen.ipSelect < ServerListScreen.address.Length) { GameMidlet.IP = ServerListScreen.address[ServerListScreen.ipSelect]; GameMidlet.PORT = ServerListScreen.port[ServerListScreen.ipSelect]; }
 					Cout.println("Connect ok");
@@ -734,51 +736,37 @@ public class GameCanvas : IActionListener
 					Service.gI().androidPack();
 					Session_ME.clientTypeSent = true;
 				}
-				else
+				if (okSub)
 				{
 					Service.gI().setClientType2();
-					Service.gI().androidPack2();
+					Service.gI().androidPack2(); Session_ME2.clientTypeSent = true;
 				}
 			}
-			if (Controller.isDisconnected)
+			if (Controller.isDisconnected || Controller.isDisconnectedMain || Controller.isDisconnectedSub)
 			{
-				Controller.isDisconnected = false;
+				bool discMain = Controller.isDisconnectedMain || (Controller.isDisconnected && !Controller.isDisconnectedSub && Controller.isMain);
+				bool discSub = Controller.isDisconnectedSub || (Controller.isDisconnected && !Controller.isDisconnectedMain && !Controller.isMain);
+				Controller.isDisconnected = false; Controller.isDisconnectedMain = false; Controller.isDisconnectedSub = false;
 				Debug.Log("disconnect");
-				if (!Controller.isMain)
+				if (discSub)
 				{
-					if (currentScreen == serverScreen && !Service.reciveFromMainSession)
-					{
-						serverScreen.cancel();
-					}
-					if (currentScreen == loginScr && !Service.reciveFromMainSession)
-					{
-						onDisconnected();
-					}
+					if (currentScreen == serverScreen && !Service.reciveFromMainSession) serverScreen.cancel();
+					if (currentScreen == loginScr && !Service.reciveFromMainSession) onDisconnected();
 				}
-				else
-				{
-					onDisconnected();
-				}
+				if (discMain) onDisconnected();
 			}
-			if (Controller.isConnectionFail)
+			if (Controller.isConnectionFail || Controller.isConnectionFailMain || Controller.isConnectionFailSub)
 			{
-				Controller.isConnectionFail = false;
+				bool failMain = Controller.isConnectionFailMain || (Controller.isConnectionFail && !Controller.isConnectionFailSub && Controller.isMain);
+				bool failSub = Controller.isConnectionFailSub || (Controller.isConnectionFail && !Controller.isConnectionFailMain && !Controller.isMain);
+				Controller.isConnectionFail = false; Controller.isConnectionFailMain = false; Controller.isConnectionFailSub = false;
 				Debug.Log("connect fail");
-				if (!Controller.isMain)
+				if (failSub)
 				{
-					if (currentScreen == serverScreen && ServerListScreen.isGetData && !Service.reciveFromMainSession)
-					{
-						serverScreen.cancel();
-					}
-					if (currentScreen == loginScr && !Service.reciveFromMainSession)
-					{
-						onConnectionFail();
-					}
+					if (currentScreen == serverScreen && ServerListScreen.isGetData && !Service.reciveFromMainSession) serverScreen.cancel();
+					if (currentScreen == loginScr && !Service.reciveFromMainSession) onConnectionFail();
 				}
-				else
-				{
-					onConnectionFail();
-				}
+				if (failMain) onConnectionFail();
 			}
 			if (Main.isResume)
 			{
@@ -965,7 +953,7 @@ public class GameCanvas : IActionListener
 			GameScr.info2.cmdChat = null;
 			Hint.isShow = false;
 			ChatPopup.currChatPopup = null;
-			Controller.isStopReadMessage = false;
+			Controller.isStopReadMessage = false; Service.reciveFromMainSession = false;
 			GameScr.loadCamera(fullmScreen: true, -1, -1);
 			GameScr.cmx = 100;
 			panel.currentTabIndex = 0;

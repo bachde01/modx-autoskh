@@ -73,14 +73,23 @@ public partial class PickMobController
         {
             AutoGame.OnNoMobTick(false);
             // Có TDLT (và tắt Dịch Quái TDLT) -> đứng yên 1 chỗ, không dịch thừa
-            if (!hasTDLT || GameEvents.Profile.TeleToMobTDLT)
+            if (!hasTDLT)
+            {
+                Mob mobNext = GetMobNext();
+                if (mobNext != null)
+                {
+                    StepWalkNoTDLT(myChar, mobNext.xFirst, mobNext.yFirst, 48, 48, now);
+                }
+            }
+            else if (GameEvents.Profile.TeleToMobTDLT)
             {
                 Mob mobNext = GetMobNext();
                 if (mobNext != null && now - _lastTeleAt >= 250L)
                 {
-                    if (Res.abs(myChar.cx - mobNext.xFirst) > 48 || Res.abs(myChar.cy - mobNext.yFirst) > 48)
+                    int ty = ResolveCombatStandY(mobNext.xFirst, mobNext.yFirst, 48);
+                    if (Res.abs(myChar.cx - mobNext.xFirst) > 48 || Res.abs(myChar.cy - ty) > 48)
                     {
-                        GameEvents.TeleChar(mobNext.xFirst, mobNext.yFirst);
+                        GameEvents.TeleChar(mobNext.xFirst, ty);
                         _lastTeleAt = now;
                     }
                 }
@@ -90,22 +99,25 @@ public partial class PickMobController
 
         AutoGame.OnNoMobTick(true);
         Mob target = myChar.mobFocus;
-        int distX = Res.abs(myChar.cx - target.x);
-        int distY = Res.abs(myChar.cy - target.y);
+        int targetX = hasTDLT ? target.x : target.xFirst;
+        int targetY = hasTDLT ? target.y : target.yFirst;
+        int distX = Res.abs(myChar.cx - targetX);
+        int distY = Res.abs(myChar.cy - targetY);
 
         // Chọn chiêu thông minh: ưu tiên chiêu tầm xa nếu quái đang xa (khỏi phải dịch!), hoặc chiêu hồi nhanh nhất
         Skill skill = GetFastSkillAttack(myChar, now, hasTDLT, distX, distY);
-        myChar.cdir = (target.x >= myChar.cx) ? 1 : -1;
+        myChar.cdir = (targetX >= myChar.cx) ? 1 : -1;
 
         // 4. Rẽ nhánh TDLT vs Không TDLT
         if (hasTDLT)
         {
             // Mặc định TeleToMobTDLT == false -> ĐỨNG YÊN 1 CHỖ ĐÁNH THẲNG TOÀN MAP (0ms đi tìm quái!)
-            if (GameEvents.Profile.TeleToMobTDLT && (distX > 50 || distY > 50))
+            int tdltY = GameEvents.Profile.TeleToMobTDLT ? ResolveCombatStandY(target.xFirst, target.yFirst, 48) : target.yFirst;
+            if (GameEvents.Profile.TeleToMobTDLT && (Res.abs(myChar.cx - target.xFirst) > 50 || Res.abs(myChar.cy - tdltY) > 50))
             {
                 if (now - _lastTeleAt >= 100L)
                 {
-                    GameEvents.TeleChar(target.x, target.y);
+                    GameEvents.TeleChar(target.xFirst, tdltY);
                     _lastTeleAt = now;
                 }
                 else
@@ -116,23 +128,19 @@ public partial class PickMobController
         }
         else
         {
-            // Không có TDLT: chiêu cận chiến (dx <= 70) luôn ép sát <= 48px để server không từ chối tầm đánh; chiêu chưởng dùng đúng dx gốc
+            // Không có TDLT (chuẩn Mod PC AutoTrainModule + AutoCombatModule): bước BFS <= 3 ô / 200ms tới (xFirst, yFirst) để server nhận dame & không bị văng kết nối
             Skill refSkill = skill ?? myChar.myskill;
             int rangeX = (refSkill != null && refSkill.dx > 70) ? refSkill.dx : 48;
             int rangeY = (refSkill != null && refSkill.dy > 50) ? refSkill.dy : 48;
 
-            if (distX > rangeX || distY > rangeY)
+            StepWalkNoTDLT(myChar, target.xFirst, target.yFirst, rangeX, rangeY, now);
+
+            int atkRangeX = System.Math.Max(rangeX, (refSkill != null && refSkill.dx > 0) ? (refSkill.dx * 5 / 3) : 60);
+            int atkRangeY = System.Math.Max(rangeY, (refSkill != null && refSkill.dy > 0) ? (refSkill.dy * 5 / 3) : 60);
+            int normTargetY = target.yFirst > 0 ? target.yFirst : 24;
+            if (Res.abs(myChar.cx - target.xFirst) > atkRangeX || Res.abs(myChar.cy - normTargetY) > atkRangeY)
             {
-                if (now - _lastTeleAt < 100L)
-                {
-                    return;
-                }
-                bool isFlyMob = target.getTemplate() != null && (target.getTemplate().type == 4 || target.getTemplate().type == 5);
-                int tx = isFlyMob ? target.x : (Res.abs(target.x - target.xFirst) <= 72 ? target.x : target.xFirst);
-                int ty = isFlyMob ? target.y : GameEvents.GetYGround(tx, target.yFirst);
-                GameEvents.TeleChar(tx, ty);
-                _lastTeleAt = now;
-                // KHÔNG return chờ settle! TCP giữ đúng thứ tự charMove() -> sendPlayerAttack() ngay trong cùng tick!
+                return;
             }
         }
 
@@ -288,10 +296,27 @@ public partial class PickMobController
             return false;
         }
 
+        if (!hasTDLT)
+        {
+            if (StepWalkNoTDLT(myChar, bestFar.xEnd, bestFar.yEnd, 55, 55, now))
+            {
+                if (Res.abs(myChar.cx - bestFar.xEnd) <= 65 && Res.abs(myChar.cy - bestFar.yEnd) <= 65)
+                {
+                    _lastPickAt = now;
+                    _triedPick[bestFar.itemMapID] = now;
+                    bestFar.countAutoPick++;
+                    Service.gI().pickItem(bestFar.itemMapID);
+                }
+                return true;
+            }
+        }
+        else
+        {
+            GameEvents.TeleChar(bestFar.xEnd, bestFar.yEnd);
+        }
         _lastPickAt = now;
         _triedPick[bestFar.itemMapID] = now;
         bestFar.countAutoPick++;
-        GameEvents.TeleChar(bestFar.xEnd, bestFar.yEnd);
         Service.gI().pickItem(bestFar.itemMapID);
         return true;
     }

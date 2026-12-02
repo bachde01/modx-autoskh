@@ -17,13 +17,10 @@ public class Controller : IMessageHandler
 	public static bool isLoadingData;
 
 	public static bool isConnectOK;
-
 	public static bool isConnectionFail;
-
 	public static bool isDisconnected;
-
 	public static bool isMain;
-
+	public static volatile bool isConnectOKMain, isConnectOKSub, isConnectionFailMain, isConnectionFailSub, isDisconnectedMain, isDisconnectedSub;
 	private float demCount;
 
 	private int move;
@@ -67,18 +64,21 @@ public class Controller : IMessageHandler
 	public void onConnectOK(bool isMain1)
 	{
 		isMain = isMain1;
+		if (isMain1) isConnectOKMain = true; else isConnectOKSub = true;
 		mSystem.onConnectOK();
 	}
 
 	public void onConnectionFail(bool isMain1)
 	{
 		isMain = isMain1;
+		if (isMain1) isConnectionFailMain = true; else isConnectionFailSub = true;
 		mSystem.onConnectionFail();
 	}
 
 	public void onDisconnected(bool isMain1)
 	{
 		isMain = isMain1;
+		if (isMain1) isDisconnectedMain = true; else isDisconnectedSub = true;
 		mSystem.onDisconnected();
 	}
 
@@ -1166,7 +1166,7 @@ public class Controller : IMessageHandler
 						Res.outz("login ngay");
 						SmallImage.loadBigRMS();
 						SplashScr.imgLogo = null;
-						ServerListScreen.loadScreen = true;
+						ServerListScreen.loadScreen = true; GameScr.gI().loadGameScr();
 						if (GameCanvas.currentScreen != GameCanvas.loginScr)
 						{
 							GameCanvas.serverScreen.switchToMe();

@@ -72,6 +72,9 @@ namespace AssemblyCSharp.Mod
         private static long _splashStuckSince = 0;
         private static long _nextReloginAt = 0;
         private static int _reloginAttempts = 0;
+        private static bool _wasInGame = false;
+        private static long _lastDisconnectedAt = 0;
+        private static long _loginPacketSentAt = 0;
         private static long _lastGlobalTickAt = 0;
         private static long _lastLoginHbAt = 0;
         private static long _lastMemTrimAt = 0;

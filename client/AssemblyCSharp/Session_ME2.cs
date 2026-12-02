@@ -103,6 +103,8 @@ public class Session_ME2 : ISession
 					Message message = readMessage();
 					if (message == null)
 					{
+						if (connected && connGen == _connGen && string.IsNullOrEmpty(lastDisconnectReason))
+							lastDisconnectReason = "EOF (readMessage returned null)";
 						break;
 					}
 					try
@@ -132,6 +134,8 @@ public class Session_ME2 : ISession
 			}
 			catch (Exception ex3)
 			{
+				if (connected && connGen == _connGen && string.IsNullOrEmpty(lastDisconnectReason))
+					lastDisconnectReason = ex3.GetType().Name + ": " + ex3.Message;
 				Debug.Log("error read message!");
 				Debug.Log(ex3.Message.ToString());
 			}
@@ -144,6 +148,11 @@ public class Session_ME2 : ISession
 			{
 				cleanNetwork();
 			}
+			if (string.IsNullOrEmpty(lastDisconnectReason))
+			{
+				lastDisconnectReason = "Socket closed unexpectedly";
+			}
+			SocketClient.SendEvent("net_diag", "Session_ME2: " + lastDisconnectReason);
 			if (messageHandler != null)
 			{
 				if (wasConnectedLong)
@@ -273,6 +282,8 @@ public class Session_ME2 : ISession
 			}
 			catch (Exception ex)
 			{
+				if (connected && connGen == _connGen)
+					lastDisconnectReason = ex.GetType().Name + ": " + ex.Message;
 				Debug.Log(ex.ToString());
 			}
 			return null;
@@ -309,7 +320,9 @@ public class Session_ME2 : ISession
 
 	public static int recvByteCount;
 
-	private static bool getKeyComplete;
+	private static volatile bool getKeyComplete;
+	public static volatile bool clientTypeSent;
+	public static volatile string lastDisconnectReason = "";
 
 	private static int _connGen;
 
@@ -361,6 +374,11 @@ public class Session_ME2 : ISession
 		return connected;
 	}
 
+	public bool IsReadyForSub()
+	{
+		return connected && !connecting && getKeyComplete && clientTypeSent;
+	}
+
 	public void setHandler(IMessageHandler msgHandler)
 	{
 		messageHandler = msgHandler;
@@ -374,6 +392,8 @@ public class Session_ME2 : ISession
 			this.host = host;
 			this.port = port;
 			getKeyComplete = false;
+			clientTypeSent = false;
+			lastDisconnectReason = "";
 			connecting = true;
 			sc = null;
 			Debug.Log("connecting...!");
@@ -402,10 +422,11 @@ public class Session_ME2 : ISession
 				messageHandler.onConnectOK(isMainSession);
 			}
 		}
-		catch (Exception)
+		catch (Exception ex)
 		{
 			if (myGen == _connGen)
 			{
+				lastDisconnectReason = "Connect: " + ex.GetType().Name + ": " + ex.Message;
 				close();
 				if (messageHandler != null)
 				{
@@ -440,6 +461,8 @@ public class Session_ME2 : ISession
 				curR = 0;
 				curW = 0;
 				getKeyComplete = false;
+			clientTypeSent = false;
+			lastDisconnectReason = "";
 				connected = true;
 				timeConnected = currentTimeMillis();
 			}
@@ -543,6 +566,8 @@ public class Session_ME2 : ISession
 			}
 			catch (Exception ex)
 			{
+				if (expectedGen == _connGen && connected && string.IsNullOrEmpty(lastDisconnectReason))
+					lastDisconnectReason = "Send: " + ex.GetType().Name + ": " + ex.Message;
 				Debug.Log(ex.StackTrace);
 			}
 		}
@@ -628,6 +653,7 @@ public class Session_ME2 : ISession
 	{
 		Interlocked.Increment(ref _connGen);
 		getKeyComplete = false;
+		clientTypeSent = false;
 		try
 		{
 			connected = false;

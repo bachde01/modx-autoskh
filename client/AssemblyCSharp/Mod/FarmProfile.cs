@@ -54,7 +54,7 @@ namespace AssemblyCSharp.Mod
         public List<int> SellItemIDs = new List<int>();
         public List<int> DropItemIDs = new List<int>();
 
-        public float GameSpeed = 2.0f;
+        public float GameSpeed = 1.0f;
         public int CharSpeed = 6;
         public int TargetFPS = 15;
         public bool BlackScreenVPS = false;

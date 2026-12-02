@@ -6,7 +6,7 @@
 7462	client/AssemblyCSharp/GameScr.cs
 6476	client/AssemblyCSharp/Controller.cs
 3239	client/AssemblyCSharp/Service.cs
-3077	client/AssemblyCSharp/GameCanvas.cs
+3065	client/AssemblyCSharp/GameCanvas.cs
 1903	client/AssemblyCSharp/Effect_End.cs
 1631	client/AssemblyCSharp/Mob.cs
 1295	client/AssemblyCSharp/Assets.src.f/Controller2.cs

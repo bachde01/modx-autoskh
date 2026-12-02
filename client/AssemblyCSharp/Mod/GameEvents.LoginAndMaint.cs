@@ -15,25 +15,29 @@ namespace AssemblyCSharp.Mod
 
         public static bool HasLoggedInOnce => _hasLoggedInOnce;
 
+        private static bool IsLoginHandshakeReady(long now)
+        {
+            if (!Session_ME.gI().IsReadyForLogin()) return false;
+            if (!GameMidlet.isConnect2 || Session_ME2.gI().IsReadyForSub()) return true;
+            long waitSince = Session_ME.keyCompletedAt > 0 ? Session_ME.keyCompletedAt : _connectWaitStartAt;
+            return waitSince > 0 && (now - waitSince >= 2500L);
+        }
+
         public static void ScheduleReloginAfterClose(long delayMs = 850L)
         {
             _waitingConnectForLogin = false;
+            _loginPacketSentAt = 0;
             long target = mSystem.currentTimeMillis() + System.Math.Max(500L, delayMs);
-            if (_nextReloginAt == 0 || _nextReloginAt > target)
-            {
-                _nextReloginAt = target;
-            }
+            if (_lastDisconnectedAt > 0) target = System.Math.Max(target, _lastDisconnectedAt + 14000L);
+            if (_nextReloginAt == 0 || _nextReloginAt > target) _nextReloginAt = target;
         }
 
         public static void onSceenDownloadDataShow()
         {
             if (GameCanvas.currentScreen == GameCanvas.serverScreen && !ServerListScreen.isGetData)
             {
-                if (!Session_ME.connected && !Session_ME.connecting)
-                {
-                    GameCanvas.connect();
-                }
-                if (Session_ME.gI().IsReadyForLogin())
+                if (!Session_ME.connected && !Session_ME.connecting) GameCanvas.connect();
+                if (IsLoginHandshakeReady(mSystem.currentTimeMillis()))
                 {
                     _getDataStartAt = mSystem.currentTimeMillis();
                     GameCanvas.serverScreen.perform(2, null);
@@ -49,9 +53,11 @@ namespace AssemblyCSharp.Mod
             if (GameCanvas.loginScr == null) GameCanvas.loginScr = new LoginScr();
             if (GameCanvas.currentScreen != GameCanvas.loginScr) GameCanvas.loginScr.switchToMe();
 
-            if (Session_ME.gI().IsReadyForLogin())
+            if (IsLoginHandshakeReady(now))
             {
                 _waitingConnectForLogin = false;
+                _loginPacketSentAt = now;
+                LoginScr.timeLogin = 0;
                 Service.gI().login("", "", GameMidlet.VERSION, 0);
                 GameCanvas.startWaitDlg();
                 return;
@@ -61,6 +67,7 @@ namespace AssemblyCSharp.Mod
             _connectWaitStartAt = now;
             if (!Session_ME.connected && !Session_ME.connecting)
             {
+                if (Session_ME2.connected || Session_ME2.connecting) Session_ME2.gI().close();
                 GameCanvas.connect();
             }
             GameCanvas.startWaitDlg();
@@ -72,28 +79,41 @@ namespace AssemblyCSharp.Mod
             long now = mSystem.currentTimeMillis();
             if (_hasLoggedInOnce)
             {
-                // Bị văng về màn chọn server sau khi đã vào trước đó -> chờ backoff sạch rồi UpdateGlobal mới đăng nhập lại
-                long delay = System.Math.Min(25000L, 6500L + _reloginAttempts * 2500L);
-                if (_nextReloginAt < now + 3000L) _nextReloginAt = now + delay;
+                long baseDelay = (_reloginAttempts == 0) ? 14000L : System.Math.Min(25000L, 14000L + _reloginAttempts * 3000L);
+                long minTarget = (_lastDisconnectedAt > 0) ? System.Math.Max(now + 3000L, _lastDisconnectedAt + baseDelay) : (now + 3000L);
+                if (_nextReloginAt < minTarget) _nextReloginAt = minTarget;
                 return;
             }
             _hasLoggedInOnce = true;
-            _nextReloginAt = now + 18000L; // Fallback nếu gói login đầu tiên bị treo
+            _nextReloginAt = now + 10000L; // Fallback nếu lần khởi động đầu bị treo
             RequestAutoLogin();
         }
 
         public static void OnDisconnected()
         {
+            long now = mSystem.currentTimeMillis();
             _waitingConnectForLogin = false;
+            _loginPacketSentAt = 0;
             _getDataStartAt = 0;
+            _lastDisconnectedAt = now;
             Controller.isLoadingData = false;
             ServerListScreen.isGetData = false;
+            LoginScr.isUpdateAll = false;
+            LoginScr.timeLogin = 0;
+            Service.reciveFromMainSession = false;
+            PickMob.IsTanSat = false;
+            PickMob.IsAutoPickItems = false;
+            if (Pk9rXmap.IsXmapRunning) XmapController.FinishXmap();
+            AutoGame.ResetOnDisconnect();
             if (string.IsNullOrEmpty(Account.username) || _fatalLoginBlock) return;
-            long now = mSystem.currentTimeMillis();
-            long delay = System.Math.Min(25000L, 6500L + _reloginAttempts * 2500L);
+            long delay = (_reloginAttempts == 0) ? 14000L : System.Math.Min(25000L, 14000L + _reloginAttempts * 3000L);
             _nextReloginAt = now + delay;
-            _lastDialogStatus = "Mất kết nối — tự đăng nhập lại sau " + (delay / 1000L) + "s";
+            string rawReason = !string.IsNullOrEmpty(Session_ME.lastDisconnectReason) ? Session_ME.lastDisconnectReason : Session_ME2.lastDisconnectReason;
+            string cleanReason = string.IsNullOrEmpty(rawReason) ? "" : rawReason.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (cleanReason.Length > 160) cleanReason = cleanReason.Substring(0, 160) + "...";
+            _lastDialogStatus = "Mất kết nối — tự đăng nhập lại sau " + (delay / 1000L) + "s" + (string.IsNullOrEmpty(cleanReason) ? "" : (" [" + cleanReason + "]"));
             SocketClient.SendEvent("login_status", _lastDialogStatus);
+            if (!string.IsNullOrEmpty(cleanReason)) SocketClient.SendEvent("net_diag", "Session_ME: " + cleanReason);
         }
 
         public static void OnDialogMessage(string info)
@@ -133,21 +153,22 @@ namespace AssemblyCSharp.Mod
             if (inGame)
             {
                 InfoMe(info);
-                if (AutoGame.isAuto && !AutoGame.isPaused)
-                {
-                    GameCanvas.endDlg();
-                }
+                if (AutoGame.isAuto && !AutoGame.isPaused) GameCanvas.endDlg();
                 return;
             }
 
+            _waitingConnectForLogin = false;
+            _loginPacketSentAt = 0;
             long now = mSystem.currentTimeMillis();
-            long delay = System.Math.Min(20000L, 5000L + _reloginAttempts * 2500L);
+            long delay = System.Math.Min(20000L, 6000L + _reloginAttempts * 2500L);
             if (low.Contains("đang đăng nhập") || low.Contains("đang được đăng nhập") || low.Contains("đang có người"))
-            {
-                delay = System.Math.Min(15000L, 6000L + _reloginAttempts * 2000L);
-            }
-            _nextReloginAt = now + delay;
-            _lastDialogStatus = info + " (tự vào lại sau " + (delay / 1000L) + "s)";
+                delay = System.Math.Min(25000L, 10000L + _reloginAttempts * 3000L);
+            else if (low.Contains("vui lòng chờ") || low.Contains("vui long cho") || low.Contains("xin hãy thử lại") || low.Contains("xin hay thu lai") || low.Contains("thử lại sau") || low.Contains("thu lai sau") || low.Contains("có lỗi xảy ra") || low.Contains("co loi xay ra"))
+                delay = System.Math.Min(30000L, 15000L + _reloginAttempts * 3000L);
+            long cooldownFloor = (_lastDisconnectedAt > 0) ? (_lastDisconnectedAt + 14000L) : 0;
+            _nextReloginAt = System.Math.Max(_nextReloginAt, System.Math.Max(now + delay, cooldownFloor));
+            if (_lastDisconnectedAt > 0 && now - _lastDisconnectedAt < 2000L && (low.Contains("máy chủ tắt") || low.Contains("mất sóng"))) return;
+            _lastDialogStatus = info + " (tự vào lại sau " + ((_nextReloginAt - now) / 1000L) + "s)";
             SocketClient.SendEvent("login_status", _lastDialogStatus);
         }
 
@@ -197,9 +218,7 @@ namespace AssemblyCSharp.Mod
                     int idx = mAny.Index;
                     string prefix = idx > 0 ? low.Substring(System.Math.Max(0, idx - 14), System.Math.Min(14, idx)) : "";
                     if (!prefix.Contains("dự kiến") && !prefix.Contains("du kien") && !prefix.Contains("khoảng") && !prefix.Contains("khoang"))
-                    {
                         remainSec = ParseMaintDurationSeconds(mAny);
-                    }
                 }
             }
 
@@ -254,20 +273,13 @@ namespace AssemblyCSharp.Mod
                 int wantFps = Account.headlessMode
                     ? System.Math.Max(6, System.Math.Min(15, bgFps))
                     : (Application.isFocused ? System.Math.Max(60, bgFps) : bgFps);
-                if (wantFps != _appliedFps)
-                {
-                    _appliedFps = wantFps;
-                    Application.targetFrameRate = wantFps;
-                }
+                if (wantFps != _appliedFps) { _appliedFps = wantFps; Application.targetFrameRate = wantFps; }
 
                 long now = mSystem.currentTimeMillis();
                 // To hop phim bi mat Ctrl+Shift+H bat xac thuc ban goc truc tiep trong game
                 if ((Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) &&
                     (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) &&
-                    Input.GetKeyDown(KeyCode.H))
-                {
-                    if (GameScr.info1 != null) GameScr.info1.addInfo(NetProfileMap.VerifyBanner(), 0);
-                }
+                    Input.GetKeyDown(KeyCode.H) && GameScr.info1 != null) GameScr.info1.addInfo(NetProfileMap.VerifyBanner(), 0);
 
                 // Xử lý hộp thoại ClientInput (Chat kênh liên vũ trụ 1653 / Mua nhiều Cỏ 4 lá / TDLT / Vé) ngay cả khi GameScr đang tạm dừng!
                 if (Assets.src.g.ClientInput.instance != null && GameCanvas.currentScreen == Assets.src.g.ClientInput.instance)
@@ -292,13 +304,19 @@ namespace AssemblyCSharp.Mod
                 }
                 _clientInputOpenedAt = 0;
 
-                bool inGameNow = (GameCanvas.currentScreen == GameScr.instance ||
+                bool inGameNow = Session_ME.connected && (GameCanvas.instance == null || !GameCanvas.instance.resetToLoginScr) &&
+                    (GameCanvas.currentScreen == GameScr.instance ||
                     (TransportScr.instance != null && GameCanvas.currentScreen == TransportScr.instance)) &&
                     global::Char.myCharz() != null && !string.IsNullOrEmpty(global::Char.myCharz().cName);
+                if (inGameNow && !_wasInGame) AutoGame.OnEnterGameReset();
+                else if (!inGameNow && _wasInGame) AutoGame.ResetOnDisconnect();
+                _wasInGame = inGameNow;
                 if (inGameNow)
                 {
                     _hasLoggedInOnce = true;
                     _waitingConnectForLogin = false;
+                    _loginPacketSentAt = 0;
+                    _lastDisconnectedAt = 0;
                     _splashStuckSince = 0;
                     _reloginAttempts = 0;
                     _nextReloginAt = 0;
@@ -308,23 +326,45 @@ namespace AssemblyCSharp.Mod
 
                 if (_waitingConnectForLogin)
                 {
-                    if (_fatalLoginBlock)
+                    if (_fatalLoginBlock) _waitingConnectForLogin = false;
+                    else if (IsLoginHandshakeReady(now))
                     {
                         _waitingConnectForLogin = false;
-                    }
-                    else if (Session_ME.gI().IsReadyForLogin())
-                    {
-                        _waitingConnectForLogin = false;
+                        _loginPacketSentAt = now;
                         LoginScr.timeLogin = 0;
                         Service.gI().login("", "", GameMidlet.VERSION, 0);
                         GameCanvas.startWaitDlg();
                         return;
                     }
-                    else if (now - _connectWaitStartAt > 15000L)
+                    else if (now - _connectWaitStartAt > 8000L)
                     {
                         _waitingConnectForLogin = false;
-                        Session_ME.gI().close();
-                        _nextReloginAt = now + 4000L;
+                        Session_ME.gI().close(); Session_ME2.gI().close();
+                        _nextReloginAt = (_lastDisconnectedAt > 0) ? System.Math.Max(now + 2000L, _lastDisconnectedAt + 14000L) : (now + 2000L);
+                    }
+                }
+                if (!inGameNow && LoginScr.timeLogin > 0)
+                {
+                    _loginPacketSentAt = 0;
+                    long minWait = now + (LoginScr.timeLogin + 6L) * 1000L;
+                    if (_nextReloginAt < minWait) _nextReloginAt = minWait;
+                }
+                if (!inGameNow && _loginPacketSentAt > 0)
+                {
+                    if (LoginScr.isUpdateAll || Controller.isLoadingData)
+                    {
+                        if (now - _loginPacketSentAt > 15000L)
+                        {
+                            _loginPacketSentAt = 0; LoginScr.isUpdateAll = false; Controller.isLoadingData = false;
+                            Session_ME.gI().close(); Session_ME2.gI().close();
+                            _nextReloginAt = (_lastDisconnectedAt > 0) ? System.Math.Max(now + 1000L, _lastDisconnectedAt + 14000L) : (now + 1000L);
+                        }
+                    }
+                    else if (GameCanvas.currentScreen == GameCanvas.loginScr && now - _loginPacketSentAt >= 8000L)
+                    {
+                        _loginPacketSentAt = 0;
+                        Session_ME.gI().close(); Session_ME2.gI().close();
+                        _nextReloginAt = (_lastDisconnectedAt > 0) ? System.Math.Max(now + 850L, _lastDisconnectedAt + 14000L) : (now + 850L);
                     }
                 }
 
@@ -341,10 +381,7 @@ namespace AssemblyCSharp.Mod
                     AutoGame.SetState("ERROR", "Ban mod bi chinh sua");
                 }
 
-                if (inGameNow)
-                {
-                    return;
-                }
+                if (inGameNow) return;
 
                 if (string.IsNullOrEmpty(Account.username) || _fatalLoginBlock) return;
                 if (GameCanvas.currentScreen == SplashScr.instance)
@@ -375,15 +412,12 @@ namespace AssemblyCSharp.Mod
                             _getDataStartAt = 0;
                             if (_nextReloginAt == 0 || _nextReloginAt > now + 2000L) _nextReloginAt = now + 2000L;
                         }
-                        else
-                        {
-                            return;
-                        }
+                        else return;
                     }
                     else
                     {
                         _getDataStartAt = 0;
-                        if (!ServerListScreen.loadScreen && Session_ME.gI().IsReadyForLogin())
+                        if (!ServerListScreen.loadScreen && IsLoginHandshakeReady(now))
                         {
                             _getDataStartAt = now;
                             GameCanvas.serverScreen.perform(2, null);
@@ -400,11 +434,7 @@ namespace AssemblyCSharp.Mod
                 }
 
                 if (_waitingConnectForLogin) return;
-                if (GameCanvas.currentScreen == GameCanvas.loginScr && LoginScr.timeLogin > 0 &&
-                    (_nextReloginAt == 0 || now < _nextReloginAt))
-                {
-                    return;
-                }
+                if (GameCanvas.currentScreen == GameCanvas.loginScr && LoginScr.timeLogin > 0) return;
 
                 if (_nextReloginAt == 0)
                 {
@@ -414,11 +444,11 @@ namespace AssemblyCSharp.Mod
 
                 if (now >= _nextReloginAt)
                 {
-                    if (Session_ME.connected || Session_ME.connecting)
+                    if (Session_ME.connected || Session_ME.connecting || Session_ME2.connected || Session_ME2.connecting)
                     {
                         // Đóng kết nối treo trước, nhường 800ms cho luồng mạng cũ thoát sạch rồi tick kế tiếp mới mở kết nối mới
                         GameCanvas.endDlg();
-                        Session_ME.gI().close();
+                        Session_ME.gI().close(); Session_ME2.gI().close();
                         _nextReloginAt = now + 800L;
                         return;
                     }
@@ -430,7 +460,10 @@ namespace AssemblyCSharp.Mod
                     }
                     _reloginAttempts++;
                     LoginScr.timeLogin = 0;
-                    _nextReloginAt = now + System.Math.Min(30000L, 9000L + _reloginAttempts * 3000L);
+                    _loginPacketSentAt = 0;
+                    LoginScr.isUpdateAll = false;
+                    Service.reciveFromMainSession = false;
+                    _nextReloginAt = now + System.Math.Min(30000L, 12000L + _reloginAttempts * 3000L);
                     GameCanvas.endDlg();
                     RequestAutoLogin();
                     _lastDialogStatus = "Tự đăng nhập lại (lần " + _reloginAttempts + ")...";

@@ -187,6 +187,56 @@ namespace AssemblyCSharp.Mod
             farmStartAt = 0;
         }
 
+        public static void ResetOnDisconnect()
+        {
+            StopCombat();
+            PickMobController.ResetTransientState();
+            lastTimeHitTn = 0;
+            farmStartAt = 0;
+            noMobSince = 0;
+            hasSwitchedForNoExp = false;
+            lastTrackedMap = -1;
+            mapEnteredAt = 0;
+            waitingZoneCallback = false;
+            manualZonePending = false;
+            targetZone = -1;
+            deadSinceAt = 0;
+            xmapTripStartAt = 0;
+            xmapTargetMap = -1;
+            xmapFailCount = 0;
+            isPetProtect = false;
+            isStoreMode = false;
+            isSellMode = false;
+            storeTripStartAt = 0;
+            sellTripStartAt = 0;
+            homeEnteredAt = 0;
+            activeBuyKind = "";
+            buyTripStartAt = 0;
+            buyNpcArrivedAt = 0;
+            shopPanelOpenedAt = 0;
+            isBuyTDLT = false;
+            isBuyLucky = false;
+            isBuyTicket = false;
+            isBuyGoldBar = false;
+            isBuyCharm = false;
+            isGetTitle = false;
+            pendingClientInput = null;
+        }
+
+        public static void OnEnterGameReset()
+        {
+            StopCombat();
+            PickMobController.ResetTransientState();
+            ResetNoExpTimer();
+            lastTrackedMap = -1;
+            mapEnteredAt = mSystem.currentTimeMillis();
+            waitingZoneCallback = false;
+            deadSinceAt = 0;
+            xmapTripStartAt = 0;
+            xmapTargetMap = -1;
+            xmapFailCount = 0;
+        }
+
         // --- ModItemShop: Cất rương nhà & Bán rác duyệt ngược từ cuối túi về đầu ---
 
         public static void OnServerBoxFullNotice()

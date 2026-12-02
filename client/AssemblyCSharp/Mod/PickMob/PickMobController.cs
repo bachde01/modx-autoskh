@@ -191,9 +191,9 @@ public partial class PickMobController
                 @char.mobFocus = PickMobController.GetMobTanSat();
                 if (flag && GameEvents.Profile.TeleToMobTDLT && @char.mobFocus != null)
                 {
-                    @char.cx = @char.mobFocus.xFirst - 24;
-                    @char.cy = @char.mobFocus.yFirst;
-                    Service.gI().charMove();
+                    int tx = @char.mobFocus.xFirst - 24;
+                    int ty = ResolveCombatStandY(tx, @char.mobFocus.yFirst, 48);
+                    GameEvents.TeleChar(tx, ty);
                 }
             }
             if (@char.mobFocus != null)
@@ -209,8 +209,15 @@ public partial class PickMobController
                         mobFocus.x = mobFocus.xFirst;
                         mobFocus.y = mobFocus.yFirst;
 
-                        if (Res.distance(mobFocus.xFirst, mobFocus.yFirst, @char.cx, @char.cy) <= 48)
+                        int rawMobY = mobFocus.yFirst > 0 ? mobFocus.yFirst : 24;
+                        int standY = ResolveCombatStandY(mobFocus.xFirst, rawMobY, 48);
+                        if (Res.abs(mobFocus.xFirst - @char.cx) <= 48 && Res.abs(standY - @char.cy) <= 48 &&
+                            (standY == rawMobY || Res.abs(rawMobY - @char.cy) <= 48))
                         {
+                            if (@char.statusMe == 4 || @char.statusMe == 10)
+                            {
+                                StabilizeCharStand(@char);
+                            }
                             if (!GameEvents.Profile.IsPetMode)
                             {
                                 NotifySelfAttack(mobFocus);
@@ -227,7 +234,7 @@ public partial class PickMobController
                         }
                         else
                         {
-                            PickMobController.Move(mobFocus.xFirst - 24, mobFocus.yFirst);
+                            PickMobController.Move(mobFocus.xFirst, mobFocus.yFirst);
                         }
                     }
                 }
@@ -240,7 +247,7 @@ public partial class PickMobController
                     Mob mobNext = PickMobController.GetMobNext();
                     if (mobNext != null)
                     {
-                        PickMobController.Move(mobNext.xFirst - 24, mobNext.yFirst);
+                        PickMobController.Move(mobNext.xFirst, mobNext.yFirst);
                     }
                 }
             }
@@ -255,9 +262,14 @@ public partial class PickMobController
             if (x < 36) x = 36;
             else if (x > TileMap.pxw - 36) x = TileMap.pxw - 36;
         }
-        if ((AutoGame.isAuto && !AutoGame.isPaused) || ItemTime.isExistItem(4387) || GameEvents.Profile.FastAttackNoAnim)
+        if (ItemTime.isExistItem(4387))
         {
             GameEvents.TeleChar(x, y);
+            return;
+        }
+        if ((AutoGame.isAuto && !AutoGame.isPaused) || GameEvents.Profile.FastAttackNoAnim)
+        {
+            StepWalkNoTDLT(global::Char.myCharz(), x, y, 48, 48, mSystem.currentTimeMillis());
             return;
         }
         if (PickMob.IsVuotDiaHinh)
@@ -319,6 +331,20 @@ public partial class PickMobController
         {
             _lastAttackedMob = target;
         }
+    }
+
+    public static void ResetTransientState()
+    {
+        IsPickingItems = false;
+        IsWait = false;
+        ItemPicks.Clear();
+        IndexItemPick = 0;
+        _lastAttackAt = 0;
+        _lastAttackedMob = null;
+        _lastTeleAt = 0;
+        _lastPickAt = 0;
+        _lastFastSkill = null;
+        _triedPick.Clear();
     }
 
     private static bool HasOtherPlayerNearMob(Mob m, int radius)

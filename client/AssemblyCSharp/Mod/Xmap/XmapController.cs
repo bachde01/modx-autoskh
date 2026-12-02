@@ -299,11 +299,10 @@ namespace AssemblyCSharp.Mod.Xmap
 		private static void NextMapAutoWaypoint(MapNext mapNext)
 		{
 			Waypoint waypoint = XmapData.FindWaypoint(mapNext.MapID);
-            
             if (waypoint != null)
 			{
 				int posWaypointX = XmapData.GetPosWaypointX(waypoint);
-				int posWaypointY = XmapData.GetPosWaypointY(waypoint);
+				int posWaypointY = XmapData.GetPosWaypointY(waypoint, posWaypointX);
 				MoveMyChar(posWaypointX, posWaypointY);
 				RequestChangeMap(waypoint);
 			}
@@ -421,17 +420,7 @@ namespace AssemblyCSharp.Mod.Xmap
 
 		private static void MoveMyChar(int x, int y)
 		{
-			var c = global::Char.myCharz();
-			if (c == null) return;
-			c.currentMovePoint = null;
-			if (c.vMovePoints != null) c.vMovePoints.removeAllElements();
-			c.cvx = 0;
-			c.cvy = 0;
-			c.cx = x;
-			c.cy = y;
-			c.cxSend = -1;
-			c.cySend = -1;
-			Service.gI().charMove();
+			GameEvents.TeleChar(x, y);
 		}
 
 		private static void RequestChangeMap(Waypoint waypoint)
@@ -442,7 +431,8 @@ namespace AssemblyCSharp.Mod.Xmap
 				global::Char.myCharz().npcFocus = null;
 				global::Char.myCharz().charFocus = null;
 			}
-			if (waypoint.isOffline)
+			bool isSpawnMap = TileMap.mapID == 39 || TileMap.mapID == 40 || TileMap.mapID == 41;
+			if (waypoint.isOffline || isSpawnMap)
 			{
 				Service.gI().getMapOffline();
 			}

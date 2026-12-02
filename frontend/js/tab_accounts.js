@@ -90,8 +90,8 @@ window.MX.AccountsTab = (function () {
           <table class="data-table">
             <thead>
               <tr>
-                <th style="width:26px;"><input type="checkbox" id="acc-check-all" /></th>
-                <th style="width:26px;">#</th>
+                <th style="width:20px;"><input type="checkbox" id="acc-check-all" /></th>
+                <th style="width:18px;">#</th>
                 <th>Nhóm</th>
                 <th>Tài khoản / NV</th>
                 <th>SV · Profile</th>
@@ -101,7 +101,7 @@ window.MX.AccountsTab = (function () {
                 <th>Đồ SKH · Sao</th>
                 <th>Proxy</th>
                 <th>Trạng thái</th>
-                <th class="col-actions" style="width:112px;">Thao tác</th>
+                <th class="col-actions">Thao tác</th>
               </tr>
             </thead>
             <tbody id="acc-tbody"></tbody>
@@ -260,9 +260,9 @@ window.MX.AccountsTab = (function () {
         ? `<span class="badge b-buff" style="font-size:10px;padding:1px 5px;" title="Đang ở trong Map Riêng Tư (Vé 1825)">🎫 Riêng</span>`
         : `<b>K${rt.zone_id}</b> <span class="text-dim">[${rt.zone_players}/${rt.zone_max || 15}]</span>`;
       const mapText = inGame
-        ? `<span class="cell-trunc cell-map" title="${esc(mapNameRaw)} · ${rt.in_private_map ? 'Map Riêng' : ('K' + rt.zone_id + ' [' + rt.zone_players + '/' + (rt.zone_max || 15) + ']')} · (${rt.cx || 0}, ${rt.cy || 0})">${esc(mapNameRaw)}</span><span class="small-sub">${privMapPill}</span>`
+        ? `<span class="cell-trunc cell-map" title="${esc(mapNameRaw)} · ${rt.in_private_map ? 'Map Riêng' : ('K' + rt.zone_id + ' [' + rt.zone_players + '/' + (rt.zone_max || 15) + ']')} · (${rt.cx || 0}, ${rt.cy || 0})">${esc(mapNameRaw)}</span><span class="small-sub cell-trunc cell-map">${privMapPill}</span>`
         : (a.map_id >= 0
-            ? `<span class="text-dim cell-trunc cell-map">${esc(mapNameRaw)}</span><span class="small-sub">${a.zone_mode === 'fixed' ? 'K' + a.zone_id : 'Khu vắng'}</span>`
+            ? `<span class="text-dim cell-trunc cell-map">${esc(mapNameRaw)}</span><span class="small-sub cell-trunc cell-map">${a.zone_mode === 'fixed' ? 'K' + a.zone_id : 'Khu vắng'}</span>`
             : `<span class="text-dim">Theo Profile</span>`);
 
       const totalGem = (rt.gem || 0) + (rt.gem_lock || 0);
@@ -296,17 +296,17 @@ window.MX.AccountsTab = (function () {
         : '';
       const buffFullTip = `TDLT: ${rt.has_tdlt_active ? 'Bật' : 'Tắt'} (${rt.tdlt_minutes}p) · Cỏ 4 lá: ${rt.has_lucky_grass ? 'Có' : 'Chưa'}${rt.ticket_remain ? ' · Vé riêng: ' + rt.ticket_remain : ''}${titleTip ? ' · ' + titleTip : ''}`;
       const resText = inGame
-        ? `<span class="${gemCls}">💎${rt.gem}/${rt.gem_lock}</span>${luckBadge}<span class="small-sub cell-trunc cell-buff" title="${esc(buffFullTip)}">${tdltTag} · Cỏ:${rt.has_lucky_grass ? '✓' : '✗'}${ticketShort}${titleShort}</span>`
-        : (titleShort ? `<span class="small-sub">${titleShort.replace(/^ · /, '')}</span>` : `<span class="text-dim">—</span>`);
+        ? `<span class="cell-trunc cell-buff" title="${esc(buffFullTip)}"><span class="${gemCls}">💎${rt.gem}/${rt.gem_lock}</span>${luckBadge}</span><span class="small-sub cell-trunc cell-buff" title="${esc(buffFullTip)}">${tdltTag} · Cỏ:${rt.has_lucky_grass ? '✓' : '✗'}${ticketShort}${titleShort}</span>`
+        : (titleShort ? `<span class="small-sub cell-trunc cell-buff">${titleShort.replace(/^ · /, '')}</span>` : `<span class="text-dim">—</span>`);
 
       const maxRam = Number((window.MX.state.settings && window.MX.state.settings.max_tab_ram_mb) || 0);
       const ramCls = (maxRam > 0 && rt.ram_mb >= maxRam) ? 'text-red' : ((maxRam > 0 && rt.ram_mb >= maxRam - 50) ? 'text-gold' : 'text-dim');
       const hlIcon = (rt.running && rt.headless) ? `<span title="Đang treo ngầm Headless không cửa sổ (siêu nhẹ VPS)">👻</span>` : '';
       const ramTag = (rt.running && rt.ram_mb > 0) ? ` · ${hlIcon}<span class="${ramCls}" title="RAM thực tế của tab game (WorkingSet)">${rt.ram_mb}MB</span>` : (hlIcon ? ` · ${hlIcon}` : '');
       const bagBox = inGame
-        ? `<span class="${rt.bag_used >= rt.bag_max && rt.bag_max > 0 ? 'text-red' : ''}">T ${rt.bag_used}/${rt.bag_max}</span><span class="small-sub">R ${rt.box_used}/${rt.box_max}${ramTag}</span>`
+        ? `<span class="cell-trunc cell-bag ${rt.bag_used >= rt.bag_max && rt.bag_max > 0 ? 'text-red' : ''}">T ${rt.bag_used}/${rt.bag_max}</span><span class="small-sub cell-trunc cell-bag">R ${rt.box_used}/${rt.box_max}${ramTag}</span>`
         : (rt.running && (rt.ram_mb > 0 || rt.headless)
-            ? `<span class="text-dim">—</span><span class="small-sub">${hlIcon}${rt.ram_mb > 0 ? `<span class="${ramCls}" title="RAM thực tế của tab game (WorkingSet)">${rt.ram_mb}MB</span>` : ''}</span>`
+            ? `<span class="text-dim">—</span><span class="small-sub cell-trunc cell-bag">${hlIcon}${rt.ram_mb > 0 ? `<span class="${ramCls}" title="RAM thực tế của tab game (WorkingSet)">${rt.ram_mb}MB</span>` : ''}</span>`
             : `<span class="text-dim">—</span>`);
 
       const mamBadge = inGame
@@ -325,7 +325,7 @@ window.MX.AccountsTab = (function () {
         const lines = accLoot.sets.map((s) =>
           `<div class="acc-skh-row ${s.total_items > 0 ? 'has' : ''}"><span>${esc(s.short_name || s.set_name)}</span>${fmtCode(s.code || '0-0-0-0-0')}</div>`
         ).join('');
-        const starLine = rt.star_count > 0 ? `<div class="small-sub text-sky">★ ${rt.star_count} sao</div>` : '';
+        const starLine = rt.star_count > 0 ? `<div class="small-sub text-sky acc-skh-star">★ ${rt.star_count} sao</div>` : '';
         lootHtml = `<div class="acc-skh-box" data-loot="${esc(a.id)}" title="Áo - Quần - Găng - Giày - Rada (bấm xem chi tiết)">${lines}${starLine}</div>`;
       } else {
         lootHtml = `<span class="acc-skh-empty" data-loot="${esc(a.id)}" title="Áo - Quần - Găng - Giày - Rada · Chưa vào game">0-0-0-0-0</span>`;
@@ -346,7 +346,7 @@ window.MX.AccountsTab = (function () {
         ? (() => {
             const cls = rt.last_exp_sec <= 15 ? 'text-green' : (rt.last_exp_sec <= 45 ? 'text-gold' : 'text-red');
             const ic = rt.last_exp_sec <= 15 ? '⚡' : (rt.last_exp_sec <= 45 ? '⏳' : '⚠');
-            return ` <span class="${cls}" style="font-size:11px;font-weight:700;" title="Lần cuối ăn Tiềm Năng cách đây ${rt.last_exp_sec}s · Tốc độ ${rt.hits_per_min || 0} nhịp TN/phút (bấm để Soi X-Quang)">${ic}${rt.last_exp_sec}s · ${rt.hits_per_min || 0}/p</span>`;
+            return ` <span class="${cls}" style="font-size:10px;font-weight:700;" title="Lần cuối ăn Tiềm Năng cách đây ${rt.last_exp_sec}s · Tốc độ ${rt.hits_per_min || 0} nhịp TN/phút (bấm để Soi X-Quang)">${ic}${rt.last_exp_sec}s · ${rt.hits_per_min || 0}/p</span>`;
           })()
         : '';
 
@@ -356,10 +356,12 @@ window.MX.AccountsTab = (function () {
           <td class="text-dim">${idx + 1}</td>
           <td>${dispTag ? `<span class="badge b-tag cell-trunc cell-tag" title="${esc(dispTag)}">${esc(dispTag)}</span>` : '<span class="text-dim">—</span>'}</td>
           <td>
-            <div style="display:flex;align-items:center;gap:4px;">
-              <b class="cell-trunc cell-user" title="${esc(dispUser)}">${esc(dispUser)}</b>${planetBadge(rt.planet)}
+            <div class="cell-user-row">
+              <b class="cell-trunc" title="${esc(dispUser)}">${esc(dispUser)}</b>${planetBadge(rt.planet)}
             </div>
-            <span class="small-sub cell-trunc cell-user" title="${esc(dispChar)}">${esc(dispChar)}${mamBadge}</span>
+            <div class="small-sub cell-user-row" title="${esc(dispChar)}">
+              <span class="cell-trunc">${esc(dispChar)}</span>${mamBadge}
+            </div>
           </td>
           <td>
             <span class="cell-trunc cell-prof" title="${esc(svLabel)}">${esc(svLabel)}</span>
@@ -371,7 +373,7 @@ window.MX.AccountsTab = (function () {
           <td>${lootHtml}</td>
           <td class="${prxCls}"><span class="cell-trunc cell-proxy" title="${esc(dispProxyRaw)}">${esc(dispProxyShort)}</span></td>
           <td data-xray="${esc(a.id)}" style="cursor:pointer;" title="Bấm để Soi X-Quang chi tiết acc (tọa độ, mục tiêu, tốc độ farm, 25 bước gần nhất)">
-            <div>${fsmBadge(rt, a)}${expBadge}</div>
+            <div class="cell-trunc cell-status">${fsmBadge(rt, a)}${expBadge}</div>
             <span class="small-sub cell-trunc cell-status" title="${esc(dispStatus)}">${esc(dispStatus)}</span>
           </td>
           <td class="col-actions">

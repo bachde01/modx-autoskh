@@ -375,18 +375,22 @@ namespace AssemblyCSharp.Mod.Xmap
 		{
 			if (waypoint.maxX < 60)
 			{
-				return 15;
+				return System.Math.Max(10, waypoint.maxX - Res.random(2, 5));
 			}
 			if (waypoint.minX > TileMap.pxw - 60)
 			{
-				return TileMap.pxw - 15;
+				return System.Math.Min(TileMap.pxw - 10, waypoint.minX + Res.random(2, 5));
 			}
-			return waypoint.minX + 10;
+			return (waypoint.maxX + waypoint.minX) / 2 + Res.random(-5, 5);
 		}
 
-		public static int GetPosWaypointY(Waypoint waypoint)
+		public static int GetPosWaypointY(Waypoint waypoint, int targetX)
 		{
-			return waypoint.maxY;
+			int landingY = waypoint.popup != null
+				? GameEvents.FindLandingY(waypoint.popup.cx + waypoint.popup.cw / 2, waypoint.popup.cy + waypoint.popup.ch)
+				: GameEvents.FindLandingY(targetX, waypoint.maxY);
+			int y = System.Math.Min((int)waypoint.maxY, landingY);
+			return y > 0 ? y : System.Math.Max(24, (int)waypoint.maxY);
 		}
 
 		public static bool IsMyCharDie()
