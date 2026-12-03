@@ -117,6 +117,30 @@ window.MX.SettingsTab = (function () {
 
       <div class="card">
         <div class="card-title">
+          <span>🔑 Tự Động Giải Captcha NRO (Dùng Chung Mọi Tab)</span>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="s-cap-status" style="font-size:12px;font-weight:700;"></span>
+            <button type="button" class="btn btn-sky btn-xs" id="btn-check-cap">🔍 Kiểm Tra Key</button>
+          </div>
+        </div>
+        <label class="check-row" style="margin-bottom:8px;">
+          <input type="checkbox" id="s-cap-on" ${cfg.captcha_auto_solve !== false ? 'checked' : ''} />
+          Bật tự động giải Captcha khi tab gặp quái Captcha (để trống ô Link tự dùng mặc định <code>https://antibug.online/api/solve-text</code>)
+        </label>
+        <div class="form-grid">
+          <div class="field">
+            <label>API Key Captcha (<code>ab_...</code>)</label>
+            <input type="${privOn ? 'password' : 'text'}" id="s-cap-key" value="${esc(cfg.captcha_api_key || '')}" placeholder="Dán API Key Captcha (ab_...)" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label>Link API tùy chỉnh (để trống = mặc định antibug.online)</label>
+            <input type="text" id="s-cap-url" value="${esc(cfg.captcha_url || '')}" placeholder="Mặc định: https://antibug.online/api/solve-text" autocomplete="off" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
           <span>📣 Thông Báo Telegram Real-Time</span>
           <button class="btn btn-sky btn-xs" id="btn-test-tg">✈ Gửi Tin Test</button>
         </div>
@@ -252,6 +276,9 @@ window.MX.SettingsTab = (function () {
         notify_on_low_gem: document.getElementById('s-tg-gem').checked,
         notify_on_proxy_die: true,
         privacy_mode: Boolean(window.MX.privacy.isOn()),
+        captcha_auto_solve: document.getElementById('s-cap-on').checked,
+        captcha_api_key: document.getElementById('s-cap-key').value.trim(),
+        captcha_url: document.getElementById('s-cap-url').value.trim(),
       });
       if (!silent) {
         window.MX.toast(
@@ -270,6 +297,36 @@ window.MX.SettingsTab = (function () {
         await saveSettingsInternal(false);
       } catch (err) {
         window.MX.toast(String(err), 'err');
+      }
+    };
+
+    document.getElementById('btn-check-cap').onclick = async () => {
+      const btn = document.getElementById('btn-check-cap');
+      const stEl = document.getElementById('s-cap-status');
+      const rawUrl = document.getElementById('s-cap-url').value.trim();
+      const rawKey = document.getElementById('s-cap-key').value.trim();
+      btn.disabled = true;
+      stEl.style.color = 'var(--gold, #f59e0b)';
+      stEl.textContent = 'Đang kiểm tra...';
+      try {
+        await saveSettingsInternal(true);
+        const res = await window.MX.api.CheckCaptchaKey(rawUrl, rawKey);
+        const txt = res.detail ? `${res.message} · ${res.detail}` : (res.message || 'Không rõ');
+        if (res.alive) {
+          stEl.style.color = 'var(--green, #10b981)';
+          stEl.textContent = `✓ ${txt}`;
+          window.MX.toast(`Captcha: ${txt}`, 'ok');
+        } else {
+          stEl.style.color = 'var(--red, #ef4444)';
+          stEl.textContent = `✕ ${txt}`;
+          window.MX.toast(`Captcha: ${txt}`, 'err');
+        }
+      } catch (err) {
+        stEl.style.color = 'var(--red, #ef4444)';
+        stEl.textContent = `✕ ${String(err)}`;
+        window.MX.toast(String(err), 'err');
+      } finally {
+        btn.disabled = false;
       }
     };
 

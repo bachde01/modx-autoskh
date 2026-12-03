@@ -296,6 +296,7 @@ func DefaultAppSettings() model.AppSettings {
 		NotifyOnBoxFull:    true,
 		NotifyOnLowGem:     true,
 		NotifyOnProxyDie:   true,
+		CaptchaAutoSolve:   true,
 	}
 }
 

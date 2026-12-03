@@ -363,6 +363,16 @@ func (a *App) dispatchAPI(method string, args []json.RawMessage) (interface{}, e
 		return nil, a.TogglePrivacyMode(on)
 	case "TestTelegram":
 		return nil, a.TestTelegram()
+	case "CheckCaptchaKey":
+		rawURL, err := decodeArg[string](args, 0)
+		if err != nil {
+			return nil, err
+		}
+		apiKey, err := decodeArg[string](args, 1)
+		if err != nil {
+			return nil, err
+		}
+		return a.CheckCaptchaKey(rawURL, apiKey), nil
 	case "ClearLogs":
 		a.ClearLogs()
 		return true, nil

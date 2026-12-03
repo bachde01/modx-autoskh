@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hteam/modx-autoskh/internal/captcha"
 	"hteam/modx-autoskh/internal/launcher"
 	"hteam/modx-autoskh/internal/model"
 	"hteam/modx-autoskh/internal/proxy"
@@ -239,6 +240,10 @@ func (a *App) TogglePrivacyMode(on bool) error {
 
 func (a *App) TestTelegram() error {
 	return a.mgr.TestTelegram()
+}
+
+func (a *App) CheckCaptchaKey(rawURL, apiKey string) captcha.CheckResult {
+	return a.mgr.CheckCaptchaKey(rawURL, apiKey)
 }
 
 func (a *App) ClearLogs() {

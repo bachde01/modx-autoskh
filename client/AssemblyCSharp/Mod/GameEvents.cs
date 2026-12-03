@@ -301,6 +301,7 @@ namespace AssemblyCSharp.Mod
                 }
 
                 long now = mSystem.currentTimeMillis();
+                AutoCaptcha.Update(now);
                 if (now - _lastFsmTickAt >= 200L)
                 {
                     _lastFsmTickAt = now;

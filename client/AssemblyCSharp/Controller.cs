@@ -737,6 +737,7 @@ public class Controller : IMessageHandler
 					GameScr.gI().keyCapcha = new int[GameScr.gI().strCapcha.Length];
 					GameScr.gI().mobCapcha = new Mob();
 					GameScr.gI().right = null;
+					AssemblyCSharp.Mod.AutoCaptcha.OnServerCaptchaImage(data4, num122, GameScr.gI().strCapcha);
 				}
 				if (b44 == 1)
 				{
@@ -746,6 +747,7 @@ public class Controller : IMessageHandler
 				{
 					MobCapcha.explode = true;
 					GameScr.gI().right = GameScr.gI().cmdFocus;
+					AssemblyCSharp.Mod.AutoCaptcha.OnServerCaptchaSolved();
 				}
 				break;
 			}

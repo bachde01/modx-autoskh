@@ -78,6 +78,7 @@ func New(st *store.Store, onStateChanged func()) *Manager {
 		OnHello:       m.handleHello,
 		OnTelemetry:   m.handleTelemetry,
 		OnEvent:       m.handleEvent,
+		OnCaptcha:     m.handleCaptcha,
 		OnDisconnect:  m.handleDisconnect,
 	})
 	return m

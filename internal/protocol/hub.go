@@ -78,6 +78,13 @@ type EventPayload struct {
 	Item    *model.LootItem `json:"item,omitempty"`
 }
 
+// CaptchaPayload ảnh PNG base64 gửi từ Client Mod -> Go QLTK để giải Captcha qua HTTPS.
+type CaptchaPayload struct {
+	RequestID string `json:"request_id"`
+	ImageB64  string `json:"image_b64"`
+	Hint      string `json:"hint,omitempty"`
+}
+
 // ServerCmd gói tin NDJSON lệnh nóng từ Manager Go -> Client Mod.
 type ServerCmd struct {
 	Cmd  string      `json:"cmd"` // "profile_update" | "pause" | "resume" | "switch_zone" | "force_sell" | "force_store" | "toggle_black_screen" | "exit"
@@ -109,6 +116,7 @@ type Handlers struct {
 	OnHello       func(accountID, username string, pid int, sig string)
 	OnTelemetry   func(accountID string, t TelemetryPayload)
 	OnEvent       func(accountID string, e EventPayload)
+	OnCaptcha     func(accountID string, req CaptchaPayload)
 	OnDisconnect  func(accountID string)
 }
 
@@ -249,6 +257,13 @@ func (h *Hub) serveConn(conn net.Conn) {
 				var ep EventPayload
 				if err := json.Unmarshal(msg.Payload, &ep); err == nil {
 					h.handlers.OnEvent(accountID, ep)
+				}
+			}
+		case "captcha":
+			if h.handlers.OnCaptcha != nil && accountID != "" && len(msg.Payload) > 0 {
+				var cp CaptchaPayload
+				if err := json.Unmarshal(msg.Payload, &cp); err == nil {
+					h.handlers.OnCaptcha(accountID, cp)
 				}
 			}
 		}

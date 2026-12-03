@@ -253,6 +253,10 @@ type AppSettings struct {
 	NotifyOnLowGem   bool   `json:"notify_on_low_gem"`
 	NotifyOnProxyDie bool   `json:"notify_on_proxy_die"`
 	PrivacyMode      bool   `json:"privacy_mode"`
+
+	CaptchaAutoSolve bool   `json:"captcha_auto_solve"`
+	CaptchaURL       string `json:"captcha_url"`
+	CaptchaAPIKey    string `json:"captcha_api_key"`
 }
 
 // LogEntry 1 dòng log sự kiện cho UI (không spam frame).

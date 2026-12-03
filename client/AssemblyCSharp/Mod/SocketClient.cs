@@ -215,6 +215,22 @@ namespace AssemblyCSharp.Mod
             });
         }
 
+        public static void SendCaptcha(string requestId, string imageB64, string hint)
+        {
+            Enqueue(new
+            {
+                type = "captcha",
+                account_id = Account.accountID,
+                username = Account.username,
+                payload = new
+                {
+                    request_id = requestId ?? "",
+                    image_b64 = imageB64 ?? "",
+                    hint = hint ?? ""
+                }
+            });
+        }
+
         private static void HandleCommandLine(string line)
         {
             try
@@ -323,6 +339,16 @@ namespace AssemblyCSharp.Mod
                             break;
                         case "trim_memory":
                             GameEvents.TriggerMemoryTrim();
+                            break;
+                        case "captcha_answer":
+                            if (data != null && data.IsObject)
+                            {
+                                var dict = (IDictionary)data;
+                                string reqId = dict.Contains("request_id") && data["request_id"] != null ? data["request_id"].ToString() : "";
+                                string ans = dict.Contains("answer") && data["answer"] != null ? data["answer"].ToString() : "";
+                                string err = dict.Contains("error") && data["error"] != null ? data["error"].ToString() : "";
+                                AutoCaptcha.OnAnswerFromManager(reqId, ans, err);
+                            }
                             break;
                         case "session_sync":
                             if (data != null && data.IsObject)

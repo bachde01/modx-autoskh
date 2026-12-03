@@ -99,6 +99,7 @@ window.MX.privacy = {
     });
     if (cfg.telegram_bot_token) pairs.push([cfg.telegram_bot_token, '••••••']);
     if (cfg.telegram_chat_id) pairs.push([cfg.telegram_chat_id, '••••••']);
+    if (cfg.captcha_api_key) pairs.push([cfg.captcha_api_key, '••••••']);
 
     pairs.sort((a, b) => b[0].length - a[0].length);
     for (const [needle, repl] of pairs) {
